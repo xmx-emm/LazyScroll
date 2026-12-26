@@ -1,0 +1,273 @@
+package com.shortvideocontrol.accessibility.nav
+
+import android.graphics.Rect
+import android.view.accessibility.AccessibilityNodeInfo
+import com.shortvideocontrol.accessibility.GridScanner
+import com.shortvideocontrol.accessibility.NodeUtils
+import com.shortvideocontrol.accessibility.NodeUtils.NodeSnapshot
+import com.shortvideocontrol.accessibility.overlay.HighlightStyle
+import com.shortvideocontrol.accessibility.router.ControlContext
+
+/**
+ * 双列/宫格卡片导航
+ * 方向键在卡片间移动选中（高亮边框），到达边缘自动滚动；确认键打开选中卡片
+ */
+class GridNavigator {
+
+    enum class Direction(val dx: Int, val dy: Int) {
+        UP(0, -1), DOWN(0, 1), LEFT(-1, 0), RIGHT(1, 0)
+    }
+
+    private var anchorKey: String? = null
+    private var anchorBounds: Rect? = null
+    private var busy = false
+    private var sessionEpoch = 0L
+
+    fun selectionBounds(): Rect? = anchorBounds?.let { Rect(it) }
+
+    fun reset() {
+        sessionEpoch++
+        anchorKey = null
+        anchorBounds = null
+        busy = false
+    }
+
+    fun move(direction: Direction, ctx: ControlContext): Boolean {
+        if (busy) return true
+        val root = ctx.gestures.root ?: return false
+        val cells = scanCells(root, ctx.screen)
+        if (cells.isEmpty()) return false
+
+        val current = resolveAnchor(cells)
+        if (current == null) {
+            // 首次按键：选中可视区内最靠左上的卡片
+            val first = cells
+                .filter { isMostlyVisible(it.bounds, ctx.screen) }
+                .minByOrNull { it.bounds.top * 3 + it.bounds.left }
+                ?: cells.first()
+            select(first, ctx)
+            return true
+        }
+
+        val target = findNeighbor(cells, current, direction)
+        if (target != null && isMostlyVisible(target.bounds, ctx.screen)) {
+            select(target, ctx)
+            return true
+        }
+
+        if (direction.dy != 0) {
+            // 垂直方向到边缘：滚动后重新锚定并前进
+            val currentKey = keyOf(current)
+            return scrollFeed(direction.dy, ctx) {
+                stepAfterScroll(currentKey, direction, ctx)
+            }
+        }
+
+        // 水平方向没有目标：保持原选中
+        return false
+    }
+
+    fun fastScroll(directionY: Int, ctx: ControlContext): Boolean {
+        if (busy) return true
+        anchorKey = null
+        anchorBounds = null
+        ctx.overlays.clearHighlight()
+        return scrollFeed(directionY, ctx, distanceRatio = 0.7f, onSettled = null)
+    }
+
+    /** 打开选中卡片 */
+    fun confirmSelected(ctx: ControlContext): Boolean {
+        if (busy) return true
+        val root = ctx.gestures.root ?: return false
+        val cells = scanCells(root, ctx.screen)
+        val current = resolveAnchor(cells) ?: run {
+            ctx.showFeedback("先用方向键选中一个视频")
+            return true
+        }
+        if (NodeUtils.clickNode(current.node)) return true
+        // 节点点击失败时按坐标轻点卡片中心
+        val b = current.bounds
+        val ok = ctx.gestures.tap(b.exactCenterX(), b.exactCenterY())
+        if (!ok) ctx.showFeedback("打开视频失败", isError = true)
+        return true
+    }
+
+    // ---------------- 内部 ----------------
+
+    private fun scanCells(root: AccessibilityNodeInfo, screen: Rect): List<NodeSnapshot> {
+        return GridScanner.scan(root, screen).cells.sortedWith(
+            compareBy({ it.bounds.top }, { it.bounds.left })
+        )
+    }
+
+    private fun keyOf(cell: NodeSnapshot): String {
+        var texts = ""
+        NodeUtils.walk(cell.node) { snap ->
+            if (snap.depth > 6 || texts.length > 48) return@walk false
+            if (snap.text.length > 1) texts += snap.text + "|"
+            true
+        }
+        return texts.take(48).ifEmpty { "${cell.bounds.width()}x${cell.bounds.height()}" }
+    }
+
+    private fun resolveAnchor(cells: List<NodeSnapshot>): NodeSnapshot? {
+        val key = anchorKey
+        if (key != null && key.isNotEmpty()) {
+            cells.firstOrNull { keyOf(it) == key }?.let { return it }
+        }
+        val bounds = anchorBounds ?: return null
+        var best: NodeSnapshot? = null
+        var bestOverlap = 0L
+        for (cell in cells) {
+            val inter = Rect()
+            if (inter.setIntersect(cell.bounds, bounds)) {
+                val overlap = inter.width().toLong() * inter.height()
+                if (overlap > bestOverlap) {
+                    bestOverlap = overlap
+                    best = cell
+                }
+            }
+        }
+        val boundsArea = bounds.width().toLong() * bounds.height()
+        return if (best != null && boundsArea > 0 && bestOverlap * 100 / boundsArea > 30) best else null
+    }
+
+    private fun select(cell: NodeSnapshot, ctx: ControlContext) {
+        anchorKey = keyOf(cell)
+        anchorBounds = Rect(cell.bounds)
+        ctx.overlays.highlight(cell.bounds, HighlightStyle.CARD)
+        ctx.refreshGuide()
+    }
+
+    /**
+     * 方向邻居查找：
+     * 优先选择在垂直（或水平）方向上有投影重叠的最近卡片，其次放宽为该方向上评分最优者
+     */
+    private fun findNeighbor(
+        cells: List<NodeSnapshot>,
+        current: NodeSnapshot,
+        direction: Direction,
+    ): NodeSnapshot? {
+        val cur = current.bounds
+        var bestAligned: NodeSnapshot? = null
+        var bestAlignedScore = Float.MAX_VALUE
+        var bestAny: NodeSnapshot? = null
+        var bestAnyScore = Float.MAX_VALUE
+
+        for (cell in cells) {
+            if (cell === current) continue
+            val b = cell.bounds
+            if (b == cur) continue
+            val dx = b.centerX() - cur.centerX()
+            val dy = b.centerY() - cur.centerY()
+
+            val inDirection = when (direction) {
+                Direction.UP -> dy < -10
+                Direction.DOWN -> dy > 10
+                Direction.LEFT -> dx < -10
+                Direction.RIGHT -> dx > 10
+            }
+            if (!inDirection) continue
+
+            val mainDist: Float
+            val lateralDist: Float
+            val aligned: Boolean
+            if (direction.dy != 0) {
+                mainDist = kotlin.math.abs(dy).toFloat()
+                lateralDist = kotlin.math.abs(dx).toFloat()
+                aligned = overlapLen(cur.left, cur.right, b.left, b.right) > cur.width() * 0.3f
+            } else {
+                mainDist = kotlin.math.abs(dx).toFloat()
+                lateralDist = kotlin.math.abs(dy).toFloat()
+                aligned = overlapLen(cur.top, cur.bottom, b.top, b.bottom) > minOf(cur.height(), b.height()) * 0.3f
+            }
+            val score = mainDist + lateralDist * 2.2f
+            if (aligned && score < bestAlignedScore) {
+                bestAlignedScore = score
+                bestAligned = cell
+            }
+            if (score < bestAnyScore) {
+                bestAnyScore = score
+                bestAny = cell
+            }
+        }
+        return bestAligned ?: bestAny
+    }
+
+    private fun overlapLen(a1: Int, a2: Int, b1: Int, b2: Int): Int =
+        (minOf(a2, b2) - maxOf(a1, b1)).coerceAtLeast(0)
+
+    private fun isMostlyVisible(bounds: Rect, screen: Rect): Boolean {
+        val safe = Rect(
+            screen.left,
+            screen.top + (screen.height() * 0.05f).toInt(),
+            screen.right,
+            screen.bottom - (screen.height() * 0.06f).toInt(),
+        )
+        val inter = Rect()
+        if (!inter.setIntersect(bounds, safe)) return false
+        return inter.height() >= bounds.height() * 0.66f
+    }
+
+    private fun stepAfterScroll(prevKey: String, direction: Direction, ctx: ControlContext) {
+        val root = ctx.gestures.root ?: return
+        val cells = scanCells(root, ctx.screen)
+        if (cells.isEmpty()) return
+        val prev = cells.firstOrNull { keyOf(it) == prevKey }
+        if (prev != null) {
+            anchorKey = prevKey
+            anchorBounds = Rect(prev.bounds)
+            val target = findNeighbor(cells, prev, direction)
+            if (target != null) {
+                select(target, ctx)
+                return
+            }
+            select(prev, ctx)
+            return
+        }
+        // 原卡片已滚出屏幕：选中滚动方向一侧进入屏幕的卡片
+        val visible = cells.filter { isMostlyVisible(it.bounds, ctx.screen) }
+        val target = if (direction.dy > 0) {
+            visible.maxByOrNull { it.bounds.top }
+        } else {
+            visible.minByOrNull { it.bounds.top }
+        } ?: cells.first()
+        select(target, ctx)
+    }
+
+    private fun scrollFeed(
+        directionY: Int,
+        ctx: ControlContext,
+        distanceRatio: Float = 0.45f,
+        onSettled: (() -> Unit)? = { },
+    ): Boolean {
+        val root = ctx.gestures.root
+        val scrollable = root?.let { NodeUtils.findLargestScrollable(it) }
+        val area = scrollable?.bounds?.takeIf { it.height() > ctx.screen.height() * 0.3f } ?: ctx.screen
+        // 从区域中部开始滑，避免顶部下拉刷新/底部导航栏
+        val x = area.centerX().toFloat()
+        val travel = (area.height() * distanceRatio).coerceAtMost(area.height() * 0.72f)
+        val centerY = area.centerY().toFloat()
+        val fromY: Float
+        val toY: Float
+        if (directionY > 0) {
+            fromY = (centerY + travel / 2).coerceAtMost(area.bottom - area.height() * 0.08f)
+            toY = fromY - travel
+        } else {
+            fromY = (centerY - travel / 2).coerceAtLeast(area.top + area.height() * 0.08f)
+            toY = fromY + travel
+        }
+        val callbackEpoch = sessionEpoch
+        busy = true
+        val ok = ctx.gestures.swipe(x, fromY, x, toY, durationMs = 400L) {
+            val settle = Runnable {
+                if (callbackEpoch != sessionEpoch) return@Runnable
+                busy = false
+                onSettled?.invoke()
+            }
+            ctx.handler.postDelayed(settle, 180L)
+        }
+        if (!ok) busy = false
+        return ok
+    }
+}

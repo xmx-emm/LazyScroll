@@ -1,0 +1,92 @@
+package com.shortvideocontrol.accessibility
+
+import android.graphics.Rect
+import android.view.accessibility.AccessibilityNodeInfo
+import com.shortvideocontrol.accessibility.NodeUtils.NodeSnapshot
+
+/**
+ * 竖屏视频右侧操作栏扫描
+ * 识别点赞/评论/收藏/分享/关注按钮（抖音、快手、B站竖屏、小红书视频页通用）
+ */
+object RailScanner {
+
+    data class RailButtons(
+        val like: NodeSnapshot? = null,
+        val comment: NodeSnapshot? = null,
+        val collect: NodeSnapshot? = null,
+        val share: NodeSnapshot? = null,
+        val follow: NodeSnapshot? = null,
+    ) {
+        val foundCount: Int
+            get() = listOfNotNull(like, comment, collect, share).size
+
+        /** 至少找到两个右栏按钮时，认为处于竖屏视频页 */
+        val looksLikeVerticalVideo: Boolean get() = foundCount >= 2
+    }
+
+    private val likeKeywords = listOf("点赞", "未点赞", "已点赞", "喜欢", "like")
+    private val commentKeywords = listOf("评论", "comment", "聊聊", "弹幕")
+    private val collectKeywords = listOf("收藏", "collect", "bookmark")
+    private val shareKeywords = listOf("分享", "转发", "share")
+    private val followKeywords = listOf("关注", "follow")
+
+    /** 顶部 feed 切换 tab 的常见文案（"关注"出现在这里时是 tab 而不是关注按钮） */
+    private val topTabTexts = setOf(
+        "关注", "发现", "精选", "附近", "同城", "推荐", "热点", "朋友",
+        "直播", "商城", "团购", "经验", "首页",
+    )
+
+    fun scan(root: AccessibilityNodeInfo, screen: Rect): RailButtons {
+        if (screen.isEmpty) return RailButtons()
+        val railLeft = screen.left + (screen.width() * 0.70f).toInt()
+        val topBandLimit = screen.top + (screen.height() * 0.16f).toInt()
+
+        var like: NodeSnapshot? = null
+        var comment: NodeSnapshot? = null
+        var collect: NodeSnapshot? = null
+        var share: NodeSnapshot? = null
+        val followCandidates = mutableListOf<NodeSnapshot>()
+        var topTabCount = 0
+
+        NodeUtils.walk(root) { snap ->
+            val b = snap.bounds
+            if (b.isEmpty) return@walk true
+
+            // 统计顶部 tab 条（推荐/关注/同城...同处顶部横条）
+            if (b.bottom <= topBandLimit && snap.label.trim() in topTabTexts) {
+                topTabCount++
+            }
+            if (!NodeUtils.hasClickableSelfOrAncestor(snap.node)) return@walk true
+
+            // 右栏按钮：中心在屏幕右侧 30% 区域，且尺寸较小（排除整宽的输入条等）
+            val inRail = b.centerX() >= railLeft &&
+                    b.width() < screen.width() * 0.35f &&
+                    b.height() < screen.height() * 0.2f
+            if (inRail) {
+                when {
+                    like == null && NodeUtils.matchesAny(snap, likeKeywords) -> like = snap
+                    comment == null && NodeUtils.matchesAny(snap, commentKeywords) -> comment = snap
+                    collect == null && NodeUtils.matchesAny(snap, collectKeywords) -> collect = snap
+                    share == null && NodeUtils.matchesAny(snap, shareKeywords) -> share = snap
+                    NodeUtils.matchesAny(snap, followKeywords) &&
+                            !snap.desc.contains("已关注") && !snap.text.contains("已关注") ->
+                        followCandidates.add(snap)
+                }
+            } else if (NodeUtils.matchesAny(snap, followKeywords) &&
+                !snap.desc.contains("已关注") && !snap.text.contains("已关注") &&
+                b.width() < screen.width() * 0.3f && b.height() < screen.height() * 0.1f
+            ) {
+                // 关注按钮可能在头像下方或标题旁
+                followCandidates.add(snap)
+            }
+            true
+        }
+
+        // 顶部存在 tab 条时，落在顶部横条内的"关注"是 feed tab，不能当关注按钮
+        val hasTopTabBar = topTabCount >= 2
+        val follow = followCandidates.firstOrNull { cand ->
+            !(hasTopTabBar && cand.bounds.bottom <= topBandLimit)
+        }
+        return RailButtons(like, comment, collect, share, follow)
+    }
+}

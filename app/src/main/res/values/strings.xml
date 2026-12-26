@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">躺刷</string>
+    <string name="accessibility_description">通过游戏手柄控制抖音、B站、快手、小红书等短视频应用：上下刷视频、双列选视频、逐条看评论、点赞收藏关注。本服务仅在上述应用内响应手柄按键，不收集任何数据。</string>
+
+    <string name="app_tagline">用游戏手柄躺着刷短视频</string>
+
+    <!-- 主界面：状态卡 -->
+    <string name="status_running">正在控制</string>
+    <string name="status_running_detail">切到下面任一 App 即可用手柄操作。长按 Select+Start 可临时暂停，通知栏随时停止。</string>
+    <string name="status_ready">准备就绪</string>
+    <string name="status_ready_detail">点「开始控制」，或直接点下方 App 图标打开（会自动开启控制）。</string>
+    <string name="status_need_setup">还差一步</string>
+    <string name="status_need_setup_detail">需要先开启无障碍服务，才能识别页面并帮你点击、滑动。</string>
+    <string name="btn_start_control">开始控制</string>
+    <string name="btn_stop_control">停止控制</string>
+    <string name="btn_finish_setup">去开启无障碍服务</string>
+    <string name="launch_title">快速打开</string>
+
+    <!-- 准备工作清单 -->
+    <string name="setup_title">准备工作</string>
+    <string name="setup_progress">已完成 %1$d / %2$d</string>
+    <string name="setup_all_done">全部完成，可以开刷了</string>
+    <string name="action_expand">展开</string>
+    <string name="action_collapse">收起</string>
+    <string name="setup_required">必做</string>
+    <string name="setup_recommended">建议</string>
+    <string name="setup_optional">可选</string>
+    <string name="setup_gamepad_title">连接手柄</string>
+    <string name="setup_gamepad_desc">蓝牙或 USB 连接，按任意键测试</string>
+    <string name="setup_gamepad_done">已连接：%s</string>
+    <string name="setup_a11y_title">开启无障碍服务</string>
+    <string name="setup_a11y_desc">在系统设置里找到「躺刷」并打开。只在抖音/B站/快手/小红书内工作</string>
+    <string name="setup_overlay_title">悬浮窗权限</string>
+    <string name="setup_overlay_desc">本机系统需要它才能用摇杆；只用十字键和按键可跳过</string>
+    <string name="setup_notification_title">通知权限</string>
+    <string name="setup_notification_desc">显示常驻通知：可一键停止、进入位置校准</string>
+    <string name="setup_battery_title">后台运行保护</string>
+    <string name="setup_battery_desc">允许忽略电池优化，防止锁屏或切应用后手柄失灵</string>
+    <string name="setup_miui_title">小米/红米额外设置</string>
+    <string name="setup_miui_desc">应用信息里开启「自启动」，电池策略改为「无限制」</string>
+    <string name="btn_go_enable">去开启</string>
+    <string name="btn_go_allow">去允许</string>
+    <string name="btn_go_settings">去设置</string>
+    <string name="btn_test_keys">测试按键</string>
+    <string name="btn_open_app_settings">打开应用信息</string>
+    <string name="open_settings_failed">无法打开系统设置，请手动前往</string>
+    <string name="done_mark">✓</string>
+    <string name="todo_mark">!</string>
+    <string name="info_mark">i</string>
+
+    <!-- 手柄与键位 -->
+    <string name="gamepad_card_title">手柄与键位</string>
+    <string name="device_select_label">响应哪个手柄</string>
+    <string name="key_test_hint">按一下手柄按键试试…</string>
+    <string name="key_test_result">检测到：%s</string>
+    <string name="key_test_result_command">检测到：%1$s%2$s</string>
+    <string name="bound_key_format">绑定按键：%s</string>
+    <string name="no_gamepad">还没检测到手柄，请用蓝牙或 USB 连接</string>
+    <string name="all_devices">全部手柄（默认）</string>
+    <string name="keymap_card_title">当前键位</string>
+    <string name="btn_key_mapping">修改键位</string>
+    <string name="btn_custom_control">自定义控制点</string>
+    <string name="joycon_sideways_mode">单只 JoyCon 横握（关闭为竖握）</string>
+    <string name="combo_pause_switch">长按 Select+Start 暂停/恢复控制</string>
+
+    <!-- 屏幕显示 -->
+    <string name="display_card_title">屏幕显示</string>
+    <string name="show_legend">按钮旁显示对应按键</string>
+    <string name="show_hud">顶部模式与操作提示</string>
+    <string name="show_highlight">选中项高亮边框</string>
+    <string name="legend_dismiss_hint">Select+Start 关闭提示</string>
+    <string name="legend_dismissed">键位提示已关闭，可在主界面再开</string>
+    <string name="calibrate_hint">点不准按钮？打开目标 App 的视频页，下拉通知栏点「位置校准」，把圆点拖到真实按钮上。</string>
+
+    <!-- 备份与反馈 -->
+    <string name="backup_card_title">备份与反馈</string>
+    <string name="diagnostics_hint">识别出错时：先在出问题的页面长按右摇杆采集，再导出诊断包附在反馈里。</string>
+    <string name="show_control_bounds">开发者：显示识别区域</string>
+    <string name="btn_guide">新手引导</string>
+    <string name="version_footer">躺刷 LazyScroll v%s</string>
+    <string name="menu_self_check">一键自检</string>
+
+    <!-- 新手引导 -->
+    <string name="guide_skip">跳过</string>
+    <string name="guide_back">上一步</string>
+    <string name="guide_next">下一步</string>
+    <string name="guide_finish">进入主界面</string>
+    <string name="guide_counter">第 %1$d 步 / 共 %2$d 步</string>
+    <string name="guide_status_ok">✓ %s</string>
+    <string name="guide_status_todo">○ %s</string>
+
+    <string name="guide_welcome_title">欢迎使用躺刷</string>
+    <string name="guide_welcome_body">用游戏手柄刷抖音、B站、快手、小红书：上下切视频、点赞收藏、逐条翻评论、在双列页挑视频。\n\n接下来花 1 分钟完成几项设置：\n· 不需要 Root\n· 只在这几个 App 里接管手柄，切去打游戏完全不受影响\n· 不收集任何数据，只有手动「检查更新」时才联网</string>
+
+    <string name="guide_gamepad_title">连接手柄</string>
+    <string name="guide_gamepad_body">打开手柄的配对模式，在系统蓝牙设置里连接；有线手柄直接插 USB（可能需要 OTG 转接头）。\n\n连上后按一下手柄上的任意键，测试框里会显示按键名称。</string>
+    <string name="guide_gamepad_ok">已连接：%s</string>
+    <string name="guide_gamepad_todo">还没检测到手柄</string>
+    <string name="guide_open_bluetooth">打开蓝牙设置</string>
+    <string name="guide_gamepad_tip">Xbox、PlayStation、Switch Pro / JoyCon、8BitDo、北通、飞智、盖世小鸡等手柄都能用。没手柄也可以先跳过。</string>
+
+    <string name="guide_a11y_title">开启无障碍服务</string>
+    <string name="guide_a11y_body">躺刷靠无障碍服务认出当前是视频页、评论区还是双列页，再替你点按钮、滑屏幕。这一步必须完成。\n\n操作：点「去开启」→ 找到「躺刷」（可能在「已下载的应用」或「更多服务」里）→ 打开开关 → 返回这里。</string>
+    <string name="guide_a11y_ok">无障碍服务已开启</string>
+    <string name="guide_a11y_todo">无障碍服务未开启</string>
+    <string name="guide_a11y_tip">系统会提示「可以读取屏幕内容」，这是无障碍服务的通用提示。躺刷只在抖音、B站、快手、小红书里工作，不会读取或上传你的账号和聊天内容。</string>
+
+    <string name="guide_overlay_title">悬浮窗权限（可选）</string>
+    <string name="guide_overlay_body">本机系统需要借助一个透明悬浮窗接收摇杆信号（Android 14 及以上不需要，也不会显示这一步）。\n\n只用十字键和按键的话可以跳过这一步。</string>
+    <string name="guide_overlay_ok">悬浮窗已授权</string>
+    <string name="guide_overlay_todo">悬浮窗未授权</string>
+
+    <string name="guide_bg_title">防止后台被杀</string>
+    <string name="guide_bg_body">很多手机会在锁屏或切换应用后暂停后台服务，导致手柄突然没反应。建议允许躺刷忽略电池优化，并开启通知（常驻通知里可以一键停止和位置校准）。</string>
+    <string name="guide_battery_ok">已忽略电池优化</string>
+    <string name="guide_battery_todo">未忽略电池优化</string>
+    <string name="guide_notification_ok">通知已开启</string>
+    <string name="guide_notification_todo">通知未开启</string>
+    <string name="guide_allow_battery">允许后台运行</string>
+    <string name="guide_allow_notification">开启通知</string>
+    <string name="guide_miui_tip">小米/红米还需要：应用信息 → 开启「自启动」，省电策略改为「无限制」。</string>
+
+    <string name="guide_start_title">开始躺刷</string>
+    <string name="guide_start_body">常用按键（Xbox 布局，可在「修改键位」里改）：\n\n上 / 下　切换视频 · 选卡片 · 翻评论\nA　暂停 / 打开 / 展开回复\nB　返回 · 关闭评论区\nX　点赞　　Y　打开评论区\nR1　收藏　L1　关注\n长按 Select+Start　关闭屏幕提示 / 暂停控制\n\n控制开启后，页面上的按钮旁会贴出对应按键，照着按就行。</string>
+    <string name="guide_start_open_app">点一个 App 直接开刷（会自动开启控制）：</string>
+    <string name="guide_start_need_a11y">⚠ 无障碍服务还没开启，手柄暂时不会生效。可以回到上一步，或稍后在主界面完成。</string>
+
+    <!-- 键位设置页 -->
+    <string name="key_mapping">键位设置</string>
+    <string name="key_mapping_title">自定义键位</string>
+    <string name="key_mapping_hint">点击某一项后按下手柄按键即可绑定；同一功能可绑定多个按键。方向键与左摇杆固定为导航，右摇杆固定为快速滚动。</string>
+    <string name="reset_default">恢复默认</string>
+    <string name="tap_to_assign">现在按下要绑定的手柄按键</string>
+    <string name="not_bound">未绑定</string>
+    <string name="reset_default_done">已恢复默认键位</string>
+    <string name="key_assigned">已绑定：%s</string>
+
+    <!-- 自定义控制点 -->
+    <string name="custom_control_page_title">自定义控制点</string>
+    <string name="custom_control_description">添加自定义操作点，绑定手柄按键到屏幕指定位置的手势操作</string>
+    <string name="custom_control_empty">暂无自定义控制点\n点击下方按钮添加</string>
+    <string name="custom_control_add_button">添加控制点</string>
+    <string name="custom_control_edit_positions">编辑操作位置</string>
+    <string name="custom_control_add_title">添加控制点</string>
+    <string name="custom_control_name_hint">控制点名称</string>
+    <string name="custom_control_package_hint">应用包名（* 表示全局）</string>
+    <string name="custom_control_global_value">*</string>
+    <string name="custom_control_gesture_label">手势类型</string>
+    <string name="custom_control_page_label">页面类型</string>
+    <string name="custom_control_x_percentage_hint" formatted="false">X 比例（0–100%）</string>
+    <string name="custom_control_y_percentage_hint" formatted="false">Y 比例（0–100%）</string>
+    <string name="custom_control_percentage_default">50</string>
+    <string name="custom_control_bound_key_hint">绑定按键：未绑定（按下手柄按键绑定）</string>
+    <string name="custom_control_delete">删除</string>
+    <string name="custom_control_deleted">已删除：%s</string>
+    <string name="custom_control_edit_positions_hint">请先切到目标 App（如抖音），再从通知栏点「位置校准」</string>
+    <string name="custom_control_global_label">全局</string>
+    <string name="custom_control_detail_format">%1$s @ (%2$.0f%%, %3$.0f%%) · %4$s · %5$s</string>
+    <string name="custom_control_axis_x">X</string>
+    <string name="custom_control_axis_y">Y</string>
+    <string name="action_save">保存</string>
+    <string name="action_cancel">取消</string>
+    <string name="custom_control_name_required">请输入名称</string>
+    <string name="custom_control_key_required">请先按下一个手柄按键完成绑定</string>
+    <string name="custom_control_percentage_invalid">请输入 0 到 100 的 %s 比例</string>
+    <string name="custom_control_added">已添加：%s</string>
+
+    <!-- 一键自检 -->
+    <string name="self_check_title">一键自检</string>
+    <string name="check_gamepad_label">手柄已连接</string>
+    <string name="check_a11y_label">无障碍服务已开启</string>
+    <string name="check_overlay_label">悬浮窗权限（摇杆兼容模式）</string>
+    <string name="check_overlay_skip">悬浮窗权限：本机不需要（Android 14+）</string>
+    <string name="check_notification_label">通知权限（常驻开关与位置校准入口）</string>
+    <string name="check_battery_label">后台运行保护（电池优化豁免）</string>
+    <string name="check_service_label">控制服务运行中</string>
+    <string name="check_apps_label">已安装目标 App：%s</string>
+    <string name="check_apps_none">未检测到目标 App（抖音/B站/快手/小红书）</string>
+    <string name="action_close">关闭</string>
+
+    <!-- 后台运行保护 -->
+    <string name="battery_desc">允许应用忽略电池优化，防止切换应用或锁屏后控制服务被系统暂停导致手柄失灵</string>
+
+    <!-- HUD 设置 -->
+    <string name="btn_hud_settings">HUD 显示设置</string>
+    <string name="hud_settings_title">HUD 显示设置</string>
+    <string name="hud_position_label">显示位置</string>
+    <string name="hud_position_top">顶部</string>
+    <string name="hud_position_bottom">底部</string>
+    <string name="hud_scale_label">大小：%d%%</string>
+    <string name="hud_opacity_label">不透明度：%d%%</string>
+    <string name="hud_duration_label">提示时长：%.1f 秒</string>
+    <string name="hud_settings_saved">HUD 设置已保存</string>
+    <string name="action_save_short">保存</string>
+
+    <!-- 帮助页 -->
+    <string name="btn_help">帮助与常见问题</string>
+    <string name="help_page_title">帮助与常见问题</string>
+    <string name="help_flow_title">快速上手</string>
+    <string name="help_open_guide">打开新手引导</string>
+    <string name="help_flow_body">1. 连接手柄（蓝牙/USB），主界面「手柄与键位」里按任意键测试
+2. 开启无障碍服务：主界面「准备工作」→ 去开启 → 找到「躺刷」打开
+3. 建议完成「后台运行保护」和通知权限；Android 14 以下想用摇杆还需悬浮窗权限
+4. 点「开始控制」，或在「快速打开」里直接点 App；页面按钮旁会贴出对应按键
+
+随时可以长按 Select+Start 暂停控制，或从通知栏、下拉快捷磁贴停止。</string>
+    <string name="help_keys_title">默认键位（Xbox 布局）</string>
+    <string name="help_keys_body">方向键 / 左摇杆　上下切视频 · 选卡片 · 翻评论\nA　确认：暂停/播放 · 打开卡片 · 展开子评论\nB　返回 · 关闭评论区\nX　点赞（视频或选中评论）\nY　打开/关闭评论区\nR1　收藏　　L1　关注\nL2 / R2 / 右摇杆　快速翻页 · 快速滚动\nStart / 按下左摇杆　暂停/播放\nSelect　分享\n\n控制开启后，短视频页会在真实按钮旁显示对应按键（Select+Start 长按关闭，可在主界面「屏幕显示」再开）。所有按键都可在「键位设置」中重新绑定；Switch 系手柄可一键交换 A/B、X/Y。</string>
+    <string name="help_modes_title">页面模式说明</string>
+    <string name="help_modes_body">竖屏视频：上下切换视频，点赞、评论、收藏、关注、分享、暂停\n评论区：上下逐条选中（高亮跟随），A 展开子评论，X 给选中评论点赞，右摇杆整屏快滚，B 关闭\n双列/宫格页：方向键在卡片间移动选中，A 打开，到边缘自动翻页\nB站横版详情页：上下滚动，A 播放/暂停，按文本按钮点赞/收藏/关注，Y 切到评论\n分享面板：打开后方向键锁定，B / 分享键 / 评论键关闭，其余按键提示并忽略，避免误发送\n其他页面：上下滚动 + A 点击 + B 返回，手柄始终可用</string>
+    <string name="help_faq_title">常见问题</string>
+    <string name="help_faq_body">手柄没反应？——确认主界面「准备工作」里的必做项已完成，并已点「开始控制」；切到目标 App 后会出现模式提示，以及贴在按钮旁的键位引导\n\n按钮点不准？——不同 App 版本布局不同：先切到目标 App 的视频页，再从通知栏点「位置校准」，把彩色圆点拖到实际按钮上保存\n\n后台一会儿就失灵？——在主界面「准备工作」完成「后台运行保护」；小米/红米还需开启自启动并把电池策略设为「无限制」\n\n某个页面识别错误？——在该视频页长按右摇杆采集页面结构，然后在主界面「导出诊断包」，把文件附在问题反馈中\n\n想关掉屏幕上的按键提示？——SELECT+START 长按关闭提示（不会暂停控制）；再按一次则暂停/恢复控制。也可在主界面「屏幕显示」里关掉「按钮旁显示对应按键」\n\n想临时用手柄干别的？——SELECT+START 长按可随时暂停/恢复控制（提示开着时第一次先关提示），也可在「受控应用」里关掉个别 App\n\n摇杆没反应（Android 14 以下）？——摇杆需要悬浮窗权限（见「准备工作」）；只用按键可跳过</string>
+    <string name="help_about_title">关于与隐私</string>
+    <string name="help_version_format">版本 %s</string>
+    <string name="help_about_body">本应用基于无障碍服务识别页面并执行点击/滑动，仅在抖音、B站、快手、小红书内响应手柄按键，切出后自动放行，不影响用手柄玩游戏。\n不收集、不上传任何数据；所有配置仅保存在本机且不参与系统自动备份。只有你主动点击「检查更新」时才会访问网络拉取版本信息；正式版诊断包会隐藏页面文字，仅在你手动导出并分享时才会离开设备。</string>
+
+    <!-- 受控应用 -->
+    <string name="controlled_apps_title">受控应用</string>
+    <string name="controlled_apps_desc">关闭后在该 App 内不拦截手柄按键，手柄行为与普通应用一致</string>
+
+
+    <!-- 配置导入导出 -->
+    <string name="btn_export_config">导出配置</string>
+    <string name="btn_import_config">导入配置</string>
+    <string name="config_exported">配置已导出</string>
+    <string name="config_export_failed">导出失败</string>
+    <string name="config_import_failed">配置文件无效，未做任何更改</string>
+    <string name="config_imported">已导入：键位 %1$d 项 · 自定义点 %2$d 个 · 校准 %3$d 组</string>
+
+    <!-- 键位预设 -->
+    <string name="btn_presets">预设方案</string>
+    <string name="presets_title">选择键位预设</string>
+    <string name="preset_xbox">Xbox 标准布局</string>
+    <string name="preset_ps">PlayStation 标准布局</string>
+    <string name="preset_switch">Switch 布局（A/B、X/Y 交换）</string>
+    <string name="preset_generic">通用手柄标准布局</string>
+    <string name="preset_applied">已应用：%s</string>
+    <string name="action_apply">应用</string>
+
+    <!-- 键位覆盖提示 -->
+    <string name="conflict_custom_override">⚠ 被自定义控制点覆盖：%s</string>
+    <string name="custom_control_overrides_mapping">（将优先于默认功能：%s）</string>
+
+    <!-- 诊断包 -->
+    <string name="btn_export_diagnostics">导出诊断包</string>
+    <string name="diagnostics_exported">诊断包已导出，可附在问题反馈中</string>
+    <string name="diagnostics_no_dump">（尚无页面结构记录：请先在目标视频页长按右摇杆采集，再导出）</string>
+
+    <!-- 检查更新 -->
+    <string name="btn_check_update">检查更新</string>
+    <string name="update_latest">已是最新版本</string>
+    <string name="update_check_failed">检查失败，请稍后再试</string>
+    <string name="update_available_title">发现新版本 %s</string>
+    <string name="update_available_default">有新版本可用</string>
+    <string name="update_download">去下载</string>
+</resources>

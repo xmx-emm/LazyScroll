@@ -1,0 +1,71 @@
+package com.shortvideocontrol.accessibility
+
+import java.util.Locale
+
+/** Fail-closed ownership checks between a detected page and the active accessibility root. */
+internal object ActiveWindowPolicy {
+
+    fun belongsToActiveWindow(
+        page: PageContext,
+        rootPackage: String,
+        ownPackage: String,
+        foregroundPackage: String,
+        lastVideoPackage: String,
+    ): Boolean {
+        val rootHost = normalizePackage(rootPackage)
+        val pageHost = normalizePackage(page.packageName)
+        if (!page.isShortVideoApp || rootHost.isEmpty() || pageHost.isEmpty()) return false
+        if (VideoApp.fromPackage(pageHost) != page.app) return false
+
+        val rootApp = VideoApp.fromPackage(rootHost)
+        if (rootHost == normalizePackage(ownPackage)) {
+            val overlayHost = normalizePackage(
+                foregroundPackage.ifEmpty { lastVideoPackage }
+            )
+            return overlayHost == pageHost
+        }
+
+        val transientWindow = isTransientSystemWindow(rootPackage)
+        val unknownShareWindow = rootApp == VideoApp.UNKNOWN &&
+                page.state == PageState.SHARE_PANEL
+        if (transientWindow || unknownShareWindow) {
+            val rememberedHost = normalizePackage(lastVideoPackage)
+            return page.state == PageState.SHARE_PANEL && rememberedHost == pageHost
+        }
+
+        return rootHost == pageHost
+    }
+
+    /** Packages used by Android and OEM transient windows such as resolvers and share sheets. */
+    fun isTransientSystemWindow(packageName: String): Boolean {
+        val value = normalizePackage(packageName)
+        return value == "android" ||
+                value == "com.android.systemui" ||
+                value == "com.android.intentresolver" ||
+                value.startsWith("com.android.intentresolver.") ||
+                value == "com.google.android.intentresolver" ||
+                value == "com.google.android.permissioncontroller" ||
+                value == "com.android.permissioncontroller" ||
+                value == "com.android.documentsui" ||
+                value == "com.miui.systemui" ||
+                value == "com.miui.share" ||
+                value == "com.miui.mishare.connectivity" ||
+                value.endsWith(".intentresolver") ||
+                value.endsWith(".resolver") ||
+                value.endsWith(".sharesheet") ||
+                value.endsWith(".chooser")
+    }
+
+    /**
+     * A cached video page must never decide input for a non-video active
+     * window. This includes OEM resolver packages that are only identifiable
+     * from their accessibility tree.
+     */
+    fun requiresFreshPageForInput(rootPackage: String): Boolean =
+        rootPackage.trim().isNotEmpty() && !VideoApp.isControlPackage(rootPackage)
+
+    private fun normalizePackage(value: String): String = value.trim()
+        .substringBefore(':')
+        .trim()
+        .lowercase(Locale.ROOT)
+}

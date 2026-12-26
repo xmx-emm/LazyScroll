@@ -1,0 +1,42 @@
+# 共用 Runner 注意：单 job 完成测试+Lint+打包，减少镜像拉取与磁盘占用
+image: ghcr.io/cirruslabs/android-sdk:34
+
+variables:
+  GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-home"
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+
+cache:
+  key: gradle-$CI_COMMIT_REF_SLUG
+  paths:
+    - .gradle-home/caches/modules-2/
+    - .gradle-home/wrapper/
+
+verify:
+  stage: test
+  script:
+    - chmod +x ./gradlew
+    - ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --console=plain --stacktrace
+  artifacts:
+    when: always
+    expire_in: 2 weeks
+    paths:
+      - app/build/outputs/apk/debug/app-debug.apk
+      - app/build/reports/lint-results-debug.html
+    reports:
+      junit: app/build/test-results/testDebugUnitTest/*.xml
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "master"
+
+# 打 tag 时额外产出 release 包（CI 无签名凭据 → 未签名 APK，签名在本机完成）
+release-build:
+  stage: test
+  script:
+    - chmod +x ./gradlew
+    - ./gradlew :app:assembleRelease --console=plain
+  artifacts:
+    expire_in: 1 month
+    paths:
+      - app/build/outputs/apk/release/
+  rules:
+    - if: $CI_COMMIT_TAG

@@ -1,0 +1,22 @@
+*.iml
+.gradle
+/.kotlin/
+/local.properties
+/.idea/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+*.apk
+*.ap_
+*.aab
+*.log
+/mi8_*.txt
+build/
+/*.png
+
+# 发布签名（绝不入库；见 RELEASING.md）
+/release.keystore
+/keystore.properties
+*.jks

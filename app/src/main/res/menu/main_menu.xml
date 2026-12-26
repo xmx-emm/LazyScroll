@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/menuHelp"
+        android:title="@string/btn_help"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menuGuide"
+        android:title="@string/btn_guide"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menuSelfCheck"
+        android:title="@string/menu_self_check"
+        app:showAsAction="never" />
+</menu>

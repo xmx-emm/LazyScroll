@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 三列等宽：去掉 Material 默认 24dp 内边距并单行自动缩字，
+     避免「抖音极速」等四字名在大字体/窄屏上折成两行、按钮高低不齐 -->
+<Button xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/Widget.Material3.Button.TonalButton"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:minWidth="0dp"
+    android:paddingStart="6dp"
+    android:paddingEnd="6dp"
+    android:maxLines="1"
+    android:textSize="14sp"
+    app:autoSizeTextType="uniform"
+    app:autoSizeMinTextSize="10sp"
+    app:autoSizeMaxTextSize="14sp" />
