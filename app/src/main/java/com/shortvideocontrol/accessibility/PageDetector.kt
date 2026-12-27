@@ -17,6 +17,16 @@ object PageDetector {
     /** B站横版视频详情页（含评论 tab），路由到 DetailModeHandler */
     const val TAG_BILI_DETAIL = "bili_detail"
 
+    /** 抖音视频流里的直播预览：整屏一条，没有右侧按钮栏，点一下会进直播间 */
+    const val TAG_LIVE_PREVIEW = "live_preview"
+
+    /** 右侧按钮不全或位置不同的视频（如抖音限时日常）：只能点识别到的按钮 */
+    const val TAG_PARTIAL_RAIL = "partial_rail"
+
+    /** 右侧按钮的默认坐标和用户校准的坐标在这类页面上都不适用 */
+    fun hasStandardRail(page: PageContext): Boolean =
+        page.tag != TAG_LIVE_PREVIEW && page.tag != TAG_PARTIAL_RAIL
+
     /** 首次启动隐私同意弹窗，A 点击「同意」关闭后才进入视频页 */
     const val TAG_CONSENT = ConsentDialogScanner.TAG
 
@@ -47,7 +57,12 @@ object PageDetector {
         val base = when (app) {
             VideoApp.DOUYIN -> {
                 val r = DouyinPageDetector.detect(root, screen)
-                PageContext(app, r.layout, packageName, r.pageLabel)
+                val tag = when (r.pageLabel) {
+                    DouyinPageDetector.LIVE_PREVIEW_LABEL -> TAG_LIVE_PREVIEW
+                    DouyinPageDetector.PARTIAL_RAIL_LABEL -> TAG_PARTIAL_RAIL
+                    else -> ""
+                }
+                PageContext(app, r.layout, packageName, r.pageLabel, tag = tag)
             }
             VideoApp.BILIBILI -> {
                 val r = BilibiliPageDetector.detect(root)

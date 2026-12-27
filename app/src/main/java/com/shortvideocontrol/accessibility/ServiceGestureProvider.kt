@@ -15,6 +15,7 @@ import com.shortvideocontrol.accessibility.executor.GestureProvider
 class ServiceGestureProvider(
     private val service: AccessibilityService,
     private val contentRoot: () -> AccessibilityNodeInfo?,
+    private val allowed: () -> Boolean,
 ) : GestureProvider {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -73,12 +74,13 @@ class ServiceGestureProvider(
     }
 
     override fun performGlobalAction(action: Int): Boolean =
-        service.performGlobalAction(action)
+        allowed() && service.performGlobalAction(action)
 
     override val appContext: Context
         get() = service.applicationContext
 
     private fun dispatch(gesture: GestureDescription, onDone: (() -> Unit)? = null): Boolean {
+        if (!allowed()) return false
         val callback = if (onDone == null) null else object : AccessibilityService.GestureResultCallback() {
             override fun onCompleted(gestureDescription: GestureDescription?) = onDone()
             override fun onCancelled(gestureDescription: GestureDescription?) = onDone()

@@ -21,6 +21,7 @@ class CommandRouter(private val ctx: ControlContext) {
     private val detailMode = DetailModeHandler()
 
     private var lastModeKey: String? = null
+    private var lastModeText: String? = null
 
     private val navCommands = setOf(
         GamepadCommand.NAV_UP, GamepadCommand.NAV_DOWN,
@@ -60,7 +61,10 @@ class CommandRouter(private val ctx: ControlContext) {
             gridMode.reset()
             ctx.overlays.clearHighlight()
             if (page.isShortVideoApp && page.layout != PageLayout.UNKNOWN) {
-                ctx.overlays.showMode("${page.app.displayName} · ${handlerFor(page).modeName}")
+                // 视频流里普通视频、直播交替出现，模式没变就不反复提示
+                val text = "${page.app.displayName} · ${handlerFor(page).modeName}"
+                if (text != lastModeText) ctx.overlays.showMode(text)
+                lastModeText = text
             }
             if (handlerFor(page) === gridMode) gridMode.onEntered(page, ctx)
         }
@@ -73,6 +77,7 @@ class CommandRouter(private val ctx: ControlContext) {
 
     fun resetSession() {
         lastModeKey = null
+        lastModeText = null
         commentMode.reset()
         shareMode.reset()
         gridMode.reset()

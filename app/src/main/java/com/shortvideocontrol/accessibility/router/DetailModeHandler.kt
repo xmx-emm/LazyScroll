@@ -15,8 +15,8 @@ class DetailModeHandler : ModeHandler {
 
     override fun handle(command: GamepadCommand, page: PageContext, ctx: ControlContext): Boolean {
         return when (command) {
-            GamepadCommand.NAV_DOWN, GamepadCommand.FAST_SCROLL_DOWN -> scroll(+1, ctx)
-            GamepadCommand.NAV_UP, GamepadCommand.FAST_SCROLL_UP -> scroll(-1, ctx)
+            GamepadCommand.NAV_DOWN, GamepadCommand.FAST_SCROLL_DOWN -> scroll(+1, page, ctx)
+            GamepadCommand.NAV_UP, GamepadCommand.FAST_SCROLL_UP -> scroll(-1, page, ctx)
             GamepadCommand.CONFIRM, GamepadCommand.PLAY_PAUSE -> tapPlayer(ctx)
             GamepadCommand.BACK ->
                 ctx.gestures.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
@@ -36,10 +36,8 @@ class DetailModeHandler : ModeHandler {
         return ctx.gestures.tap(x, y)
     }
 
-    private fun scroll(direction: Int, ctx: ControlContext): Boolean {
-        val root = ctx.gestures.root
-        val scrollable = root?.let { NodeUtils.findLargestScrollable(it) }
-        val area = scrollable?.bounds?.takeIf { it.height() > ctx.screen.height() * 0.3f } ?: ctx.screen
+    private fun scroll(direction: Int, page: PageContext, ctx: ControlContext): Boolean {
+        val area = page.scrollArea?.takeIf { it.height() > ctx.screen.height() * 0.3f } ?: ctx.screen
         val x = area.centerX().toFloat()
         val inset = area.height() * 0.15f
         val travel = area.height() * 0.45f

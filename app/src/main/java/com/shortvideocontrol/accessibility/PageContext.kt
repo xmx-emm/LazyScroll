@@ -10,6 +10,7 @@ import java.util.Locale
  * @param commentPanel 评论面板信息（state == COMMENT_PANEL 时非空）
  * @param tag App 专属页面标记（如 B站横版详情页 "bili_detail"），用于路由专属模式
  * @param actionBounds 当前页主操作按钮区域（如引导弹窗的「同意」）
+ * @param scrollArea 列表/详情页中最大的可滚动区域，识别时算好供滚动手势使用
  */
 data class PageContext(
     val app: VideoApp,
@@ -20,6 +21,7 @@ data class PageContext(
     val commentPanel: CommentScanner.PanelInfo? = null,
     val tag: String = "",
     val actionBounds: Rect? = null,
+    val scrollArea: Rect? = null,
 ) {
     /** Only the explicitly supported target apps may consume gamepad input. */
     val isShortVideoApp: Boolean get() = VideoApp.isControlPackage(packageName)

@@ -15,6 +15,9 @@ object DouyinPageDetector {
 
     data class DouyinPageResult(val layout: PageLayout, val pageLabel: String)
 
+    const val LIVE_PREVIEW_LABEL = "直播预览"
+    const val PARTIAL_RAIL_LABEL = "视频·简化操作栏"
+
     private val topTabNames = listOf("关注", "朋友", "推荐", "同城", "热点", "经验", "商城", "团购", "直播")
 
     fun detect(root: AccessibilityNodeInfo, screen: Rect): DouyinPageResult {
@@ -38,12 +41,27 @@ object DouyinPageDetector {
             )
         }
 
-        // 3. 主框架内的其他页面（消息/我等）
+        // 3. 视频流里没有完整操作栏的一条：直播预览、限时日常等，仍按整屏切换
+        if (isVideoPager(root, screen)) {
+            val live = NodeUtils.findFirst(root) {
+                it.label.contains("进入直播间") && it.node.isVisibleToUser
+            } != null
+            return DouyinPageResult(PageLayout.VERTICAL_VIDEO, if (live) LIVE_PREVIEW_LABEL else PARTIAL_RAIL_LABEL)
+        }
+
+        // 4. 主框架内的其他页面（消息/我等）
         if (hasBottomBar(root, screen)) {
             return DouyinPageResult(PageLayout.HOME_FEED, "抖音·页面")
         }
         return DouyinPageResult(PageLayout.UNKNOWN, "抖音·未知")
     }
+
+    /** 推荐/关注等视频流的整屏翻页容器，内容描述固定为「视频」 */
+    private fun isVideoPager(root: AccessibilityNodeInfo, screen: Rect): Boolean =
+        NodeUtils.findFirst(root) { snap ->
+            snap.scrollable && snap.desc == "视频" && snap.node.isVisibleToUser &&
+                snap.bounds.height() >= screen.height() * 0.8f
+        } != null
 
     private fun findSelectedTopTab(root: AccessibilityNodeInfo, screen: Rect): String? {
         var result: String? = null

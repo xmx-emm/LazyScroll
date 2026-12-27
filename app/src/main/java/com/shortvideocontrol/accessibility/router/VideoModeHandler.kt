@@ -5,6 +5,7 @@ import com.shortvideocontrol.accessibility.DefaultTapPositions
 import com.shortvideocontrol.accessibility.GamepadCommand
 import com.shortvideocontrol.accessibility.NodeUtils
 import com.shortvideocontrol.accessibility.PageContext
+import com.shortvideocontrol.accessibility.PageDetector
 import com.shortvideocontrol.accessibility.RailScanner
 import com.shortvideocontrol.accessibility.executor.GestureCoordinateMapper
 
@@ -55,6 +56,11 @@ class VideoModeHandler : ModeHandler {
     }
 
     private fun performLike(page: PageContext, ctx: ControlContext): Boolean {
+        if (page.tag == PageDetector.TAG_LIVE_PREVIEW) {
+            // 直播预览上双击会直接进直播间
+            ctx.showFeedback("直播预览不能点赞，按 A 进直播间", isError = true)
+            return true
+        }
         // 1) 自定义位置
         if (tapCustomPosition(GamepadCommand.LIKE, page, ctx)) {
             ctx.showFeedback("点赞")
@@ -107,7 +113,7 @@ class VideoModeHandler : ModeHandler {
             }
         }
         // 3) 默认坐标兜底（关注按钮位置不固定，不做坐标兜底避免误点）
-        if (command != GamepadCommand.FOLLOW) {
+        if (command != GamepadCommand.FOLLOW && PageDetector.hasStandardRail(page)) {
             val def = DefaultTapPositions.get(command)
             if (def != null) {
                 val ok = tapNormalized(def.x, def.y, ctx)
@@ -119,6 +125,7 @@ class VideoModeHandler : ModeHandler {
         }
         ctx.showFeedback(
             if (command == GamepadCommand.FOLLOW) "没有关注按钮，可能已关注"
+            else if (!PageDetector.hasStandardRail(page)) "这一条没有「$feedbackText」按钮"
             else "未找到「$feedbackText」按钮，可在通知栏进入位置校准",
             isError = true,
         )
@@ -128,6 +135,7 @@ class VideoModeHandler : ModeHandler {
     }
 
     private fun tapCustomPosition(command: GamepadCommand, page: PageContext, ctx: ControlContext): Boolean {
+        if (!PageDetector.hasStandardRail(page)) return false
         val custom = ctx.positions.getPosition(page.packageName, page.layout, command) ?: return false
         return tapNormalized(custom.xRatio, custom.yRatio, ctx)
     }

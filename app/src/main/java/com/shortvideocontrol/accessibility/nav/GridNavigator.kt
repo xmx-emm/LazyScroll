@@ -24,7 +24,10 @@ class GridNavigator {
     private var anchorKey: String? = null
     private var anchorBounds: Rect? = null
     private var anchorNode: AccessibilityNodeInfo? = null
+    @Volatile
     private var following = false
+
+    @Volatile
     private var lastMovedAt = 0L
     private var followUntil = 0L
 

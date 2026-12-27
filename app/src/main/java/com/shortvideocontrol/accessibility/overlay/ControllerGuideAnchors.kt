@@ -7,6 +7,7 @@ import com.shortvideocontrol.accessibility.DefaultTapPositions
 import com.shortvideocontrol.accessibility.GamepadCommand
 import com.shortvideocontrol.accessibility.NodeUtils
 import com.shortvideocontrol.accessibility.PageContext
+import com.shortvideocontrol.accessibility.PageDetector
 import com.shortvideocontrol.accessibility.RailScanner
 import com.shortvideocontrol.accessibility.SharePanelScanner
 import com.shortvideocontrol.config.CustomControlPoint
@@ -110,7 +111,11 @@ object ControllerGuideAnchors {
             ControllerLegend.Mode.VIDEO -> {
                 val rail = if (root != null) RailScanner.scan(root, screen) else RailScanner.RailButtons()
                 anchors.putAll(
-                    mergeVideoTargets(screenBox, railNodeBounds(rail), calibrated, densityScale),
+                    if (PageDetector.hasStandardRail(page)) {
+                        mergeVideoTargets(screenBox, railNodeBounds(rail), calibrated, densityScale)
+                    } else {
+                        railNodeBounds(rail)
+                    },
                 )
             }
             ControllerLegend.Mode.CONSENT -> {

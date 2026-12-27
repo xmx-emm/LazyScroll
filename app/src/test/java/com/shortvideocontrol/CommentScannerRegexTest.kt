@@ -75,4 +75,11 @@ class CommentScannerRegexTest {
         assertFalse(CommentScanner.isCommentItemSignal("视频真赞", "头像"))
         assertFalse(CommentScanner.isCommentItemSignal("", ""))
     }
+
+    @Test
+    fun `comment list inside a tab pager is preferred over the pager`() {
+        org.junit.Assert.assertEquals(1, CommentScanner.pickList(listOf(1000L, 950L, 80L), listOf(2, 7, 12)))
+        org.junit.Assert.assertEquals(0, CommentScanner.pickList(listOf(1000L), listOf(0)))
+        org.junit.Assert.assertEquals(-1, CommentScanner.pickList(emptyList(), emptyList()))
+    }
 }

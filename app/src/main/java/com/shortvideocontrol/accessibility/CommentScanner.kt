@@ -125,25 +125,33 @@ object CommentScanner {
         return count
     }
 
-    /** 在 region 内找最大的可滚动列表（要求节点面积的 75% 以上位于 region 内） */
+    /**
+     * 在 region 内找评论列表（要求节点面积的 75% 以上位于 region 内）。
+     * 抖音把列表放在「评论 / AI 解析」的翻页容器里，两者大小相近，
+     * 因此在足够大的候选中取直接子项最多的，而不是面积最大的。
+     */
     private fun findListWithin(root: AccessibilityNodeInfo, region: Rect): NodeSnapshot? {
-        var best: NodeSnapshot? = null
-        var bestArea = 0L
+        val candidates = mutableListOf<Pair<NodeSnapshot, Long>>()
         NodeUtils.walk(root) { snap ->
             if (snap.scrollable && !snap.bounds.isEmpty) {
                 val inter = Rect()
                 if (inter.setIntersect(snap.bounds, region)) {
                     val nodeArea = snap.bounds.width().toLong() * snap.bounds.height()
                     val interArea = inter.width().toLong() * inter.height()
-                    if (nodeArea > 0 && interArea * 100 / nodeArea >= 75 && nodeArea > bestArea) {
-                        bestArea = nodeArea
-                        best = snap
-                    }
+                    if (nodeArea > 0 && interArea * 100 / nodeArea >= 75) candidates += snap to nodeArea
                 }
             }
             true
         }
-        return best
+        val index = pickList(candidates.map { it.second }, candidates.map { it.first.node.childCount })
+        return candidates.getOrNull(index)?.first
+    }
+
+    /** 返回候选序号；没有候选时为 -1 */
+    internal fun pickList(areas: List<Long>, childCounts: List<Int>): Int {
+        val largest = areas.maxOrNull() ?: return -1
+        return areas.indices.filter { areas[it] * 100 >= largest * 60 }
+            .maxWith(compareBy({ childCounts[it] }, { areas[it] }))
     }
 
     /**
