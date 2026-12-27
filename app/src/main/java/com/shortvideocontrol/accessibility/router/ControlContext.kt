@@ -29,7 +29,4 @@ interface ControlContext {
 
     /** HUD 操作反馈 */
     fun showFeedback(text: String, isError: Boolean = false)
-
-    /** 选中项变化后刷新贴按钮的键位引导 */
-    fun refreshGuide()
 }

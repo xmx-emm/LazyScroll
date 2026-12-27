@@ -5,7 +5,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 import com.shortvideocontrol.accessibility.CommentScanner
 import com.shortvideocontrol.accessibility.DefaultTapPositions
 import com.shortvideocontrol.accessibility.GamepadCommand
-import com.shortvideocontrol.accessibility.GridScanner
 import com.shortvideocontrol.accessibility.NodeUtils
 import com.shortvideocontrol.accessibility.PageContext
 import com.shortvideocontrol.accessibility.RailScanner
@@ -75,21 +74,6 @@ object ControllerGuideAnchors {
         return out
     }
 
-    fun firstVisibleCard(
-        cells: List<ControllerGuide.Box>,
-        screen: ControllerGuide.Box,
-    ): ControllerGuide.Box? {
-        if (screen.isEmpty) return null
-        val insetTop = screen.top + (screen.height * 0.05f).toInt()
-        val insetBottom = screen.bottom - (screen.height * 0.06f).toInt()
-        val visible = cells.filter { bounds ->
-            val overlapH = minOf(bounds.bottom, insetBottom) - maxOf(bounds.top, insetTop)
-            val overlapW = minOf(bounds.right, screen.right) - maxOf(bounds.left, screen.left)
-            overlapH > 0 && overlapW > 0 && overlapH >= bounds.height * 0.66f
-        }
-        return visible.minByOrNull { it.top * 3 + it.left }
-    }
-
     fun extraAnchors(
         points: List<CustomControlPoint>,
         screen: ControllerGuide.Box,
@@ -118,7 +102,6 @@ object ControllerGuideAnchors {
         root: AccessibilityNodeInfo?,
         calibrated: Map<GamepadCommand, Pair<Float, Float>>,
         customPoints: List<CustomControlPoint>,
-        selection: Rect?,
         densityScale: Float = 1f,
     ): Collected {
         val screenBox = ControllerGuide.box(screen)
@@ -135,26 +118,9 @@ object ControllerGuideAnchors {
                     anchors[GamepadCommand.CONFIRM] = ControllerGuide.box(it)
                 }
             }
-            ControllerLegend.Mode.GRID -> {
-                val card = selection?.takeIf { !it.isEmpty }?.let { ControllerGuide.box(it) }
-                    ?: firstVisibleFromGrid(root, screen)
-                if (card != null) {
-                    anchors[GamepadCommand.NAV_UP] = card
-                    anchors[GamepadCommand.NAV_DOWN] = card
-                    anchors[GamepadCommand.NAV_LEFT] = card
-                    anchors[GamepadCommand.NAV_RIGHT] = card
-                    anchors[GamepadCommand.CONFIRM] = card
-                }
-            }
+            // 双列页的操作都在左侧列表里，不需要锚点
+            ControllerLegend.Mode.GRID -> Unit
             ControllerLegend.Mode.COMMENT -> {
-                val comment = selection?.takeIf { !it.isEmpty }?.let { ControllerGuide.box(it) }
-                    ?: firstVisibleComment(root, page)
-                if (comment != null) {
-                    anchors[GamepadCommand.NAV_UP] = comment
-                    anchors[GamepadCommand.NAV_DOWN] = comment
-                    anchors[GamepadCommand.CONFIRM] = comment
-                    anchors[GamepadCommand.LIKE] = comment
-                }
                 closeButton(root, page.commentPanel?.bounds)?.let {
                     anchors[GamepadCommand.BACK] = it
                     anchors[GamepadCommand.OPEN_COMMENTS] = it
@@ -198,29 +164,6 @@ object ControllerGuideAnchors {
             }
         }
         return Collected(anchors, extraAnchors(customPoints, screenBox, densityScale))
-    }
-
-    private fun firstVisibleFromGrid(
-        root: AccessibilityNodeInfo?,
-        screen: Rect,
-    ): ControllerGuide.Box? {
-        if (root == null) return null
-        val cells = GridScanner.scan(root, screen).cells.map { ControllerGuide.box(it.bounds) }
-        return firstVisibleCard(cells, ControllerGuide.box(screen))
-    }
-
-    private fun firstVisibleComment(
-        root: AccessibilityNodeInfo?,
-        page: PageContext,
-    ): ControllerGuide.Box? {
-        val panel = page.commentPanel ?: return null
-        if (root == null) return null
-        val items = CommentScanner.listItems(root, panel)
-        val viewport = panel.listViewport
-        return items.firstOrNull { item ->
-            val inter = Rect()
-            inter.setIntersect(item.bounds, viewport) && inter.height() >= item.bounds.height() * 0.4f
-        }?.bounds?.let { ControllerGuide.box(it) }
     }
 
     private fun closeButton(

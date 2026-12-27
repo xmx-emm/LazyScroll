@@ -350,6 +350,10 @@ class GamepadInputService : Service() {
         @Volatile
         private var foregroundIsVideoApp = false
 
+        /** 兼容悬浮窗当前是否持有系统焦点 */
+        fun hasOverlayFocus(): Boolean =
+            serviceReference?.get()?.compatOverlay?.hasWindowFocus() == true
+
         /** 由无障碍服务在前台应用变化时调用（驱动兼容悬浮窗的挂载/卸载） */
         fun notifyForegroundApp(isVideoApp: Boolean) {
             if (foregroundIsVideoApp == isVideoApp) return

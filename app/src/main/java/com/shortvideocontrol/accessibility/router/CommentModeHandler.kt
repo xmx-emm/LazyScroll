@@ -1,7 +1,6 @@
 package com.shortvideocontrol.accessibility.router
 
 import android.accessibilityservice.AccessibilityService
-import android.graphics.Rect
 import com.shortvideocontrol.accessibility.CommentScanner
 import com.shortvideocontrol.accessibility.GamepadCommand
 import com.shortvideocontrol.accessibility.NodeUtils
@@ -19,8 +18,6 @@ class CommentModeHandler : ModeHandler {
     private val navigator = CommentNavigator()
 
     override fun reset() = navigator.reset()
-
-    fun selectionBounds(): Rect? = navigator.selectionBounds()
 
     override fun handle(command: GamepadCommand, page: PageContext, ctx: ControlContext): Boolean {
         return when (command) {

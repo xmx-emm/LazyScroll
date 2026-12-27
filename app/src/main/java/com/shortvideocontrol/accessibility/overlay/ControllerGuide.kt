@@ -28,11 +28,13 @@ object ControllerGuide {
 
     fun box(rect: Rect): Box = Box(rect.left, rect.top, rect.right, rect.bottom)
 
+    /** [showAction] 为 false 时只画按键：贴在图标按钮旁，图标本身已说明用途 */
     data class Callout(
         val keys: String,
         val action: String,
         val target: Box,
         val badge: Box,
+        val showAction: Boolean = true,
     )
 
     data class ExtraAnchor(
@@ -41,93 +43,75 @@ object ControllerGuide {
         val target: Box,
     )
 
-    enum class Fallback {
-        NONE,
-        LEFT_EDGE,
-        CENTER,
-        BOTTOM_LEFT,
-        PLAYER,
+    enum class Placement {
+        /** 屏幕左侧的小列表：没有对应按钮的通用操作 */
+        PANEL,
+
+        /** 贴在对应按钮旁，只显示按键；找不到按钮就不显示 */
+        BUTTON,
+
+        /** 优先贴按钮，找不到按钮时放进列表 */
+        BUTTON_OR_PANEL,
     }
 
     data class ActionSpec(
         val commands: List<GamepadCommand>,
         val action: String,
-        val fallback: Fallback = Fallback.NONE,
+        val placement: Placement = Placement.PANEL,
     )
 
     // Geometry inputs are dp; callers supply density × HUD scale before placing on screen.
-    const val BADGE_HEIGHT_DP = 36
-    const val GAP_DP = 8
-    const val CHAR_WIDTH_DP = 12
-    const val BADGE_HORIZONTAL_PADDING_DP = 28
-    const val BADGE_MIN_WIDTH_DP = 72
-    const val BADGE_MAX_WIDTH_DP = 280
+    const val TEXT_SIZE_DP = 10
+    const val BADGE_HEIGHT_DP = 20
+    const val BADGE_PADDING_DP = 6
+    const val KEY_ACTION_GAP_DP = 5
+    const val BUTTON_GAP_DP = 2
+    const val ROW_GAP_DP = 4
+    const val EDGE_DP = 8
+    private const val PANEL_TOP_RATIO = 0.42f
 
     fun actionsFor(mode: ControllerLegend.Mode): List<ActionSpec> = when (mode) {
         ControllerLegend.Mode.CONSENT -> listOf(
-            ActionSpec(listOf(GamepadCommand.CONFIRM), "同意"),
-            ActionSpec(listOf(GamepadCommand.BACK), "返回", Fallback.BOTTOM_LEFT),
+            ActionSpec(listOf(GamepadCommand.CONFIRM), "同意", Placement.BUTTON),
+            ActionSpec(listOf(GamepadCommand.BACK), "返回"),
         )
         ControllerLegend.Mode.COMMENT -> listOf(
-            ActionSpec(
-                listOf(GamepadCommand.NAV_UP, GamepadCommand.NAV_DOWN),
-                "选评论",
-                Fallback.LEFT_EDGE,
-            ),
+            ActionSpec(listOf(GamepadCommand.NAV_UP, GamepadCommand.NAV_DOWN), "选评论"),
             ActionSpec(listOf(GamepadCommand.CONFIRM), "展开回复"),
-            ActionSpec(listOf(GamepadCommand.LIKE), "点赞评论"),
+            ActionSpec(listOf(GamepadCommand.LIKE), "点赞"),
+            ActionSpec(listOf(GamepadCommand.FAST_SCROLL_UP, GamepadCommand.FAST_SCROLL_DOWN), "快翻"),
             ActionSpec(
                 listOf(GamepadCommand.BACK, GamepadCommand.OPEN_COMMENTS),
-                "关闭评论",
-            ),
-            ActionSpec(
-                listOf(GamepadCommand.FAST_SCROLL_UP, GamepadCommand.FAST_SCROLL_DOWN),
-                "整屏快翻",
-                Fallback.LEFT_EDGE,
+                "关闭",
+                Placement.BUTTON_OR_PANEL,
             ),
         )
         ControllerLegend.Mode.SHARE -> listOf(
             ActionSpec(
                 listOf(GamepadCommand.BACK, GamepadCommand.SHARE),
-                "关闭分享",
-                Fallback.BOTTOM_LEFT,
+                "关闭",
+                Placement.BUTTON_OR_PANEL,
             ),
         )
         ControllerLegend.Mode.DETAIL -> listOf(
-            ActionSpec(
-                listOf(GamepadCommand.NAV_UP, GamepadCommand.NAV_DOWN),
-                "滚动页面",
-                Fallback.LEFT_EDGE,
-            ),
-            ActionSpec(
-                listOf(GamepadCommand.CONFIRM, GamepadCommand.PLAY_PAUSE),
-                "播放/暂停",
-                Fallback.PLAYER,
-            ),
-            ActionSpec(listOf(GamepadCommand.LIKE), "点赞"),
-            ActionSpec(listOf(GamepadCommand.COLLECT), "收藏"),
-            ActionSpec(listOf(GamepadCommand.FOLLOW), "关注"),
-            ActionSpec(listOf(GamepadCommand.SHARE), "分享"),
-            ActionSpec(listOf(GamepadCommand.OPEN_COMMENTS), "打开评论"),
-            ActionSpec(listOf(GamepadCommand.BACK), "返回", Fallback.BOTTOM_LEFT),
+            ActionSpec(listOf(GamepadCommand.NAV_UP, GamepadCommand.NAV_DOWN), "滚动"),
+            ActionSpec(listOf(GamepadCommand.CONFIRM, GamepadCommand.PLAY_PAUSE), "暂停"),
+            ActionSpec(listOf(GamepadCommand.BACK), "返回"),
+            ActionSpec(listOf(GamepadCommand.LIKE), "点赞", Placement.BUTTON),
+            ActionSpec(listOf(GamepadCommand.COLLECT), "收藏", Placement.BUTTON),
+            ActionSpec(listOf(GamepadCommand.FOLLOW), "关注", Placement.BUTTON),
+            ActionSpec(listOf(GamepadCommand.SHARE), "分享", Placement.BUTTON),
+            ActionSpec(listOf(GamepadCommand.OPEN_COMMENTS), "评论", Placement.BUTTON),
         )
         ControllerLegend.Mode.VIDEO -> listOf(
-            ActionSpec(
-                listOf(GamepadCommand.NAV_UP, GamepadCommand.NAV_DOWN),
-                "切视频",
-                Fallback.LEFT_EDGE,
-            ),
-            ActionSpec(
-                listOf(GamepadCommand.CONFIRM, GamepadCommand.PLAY_PAUSE),
-                "暂停/播放",
-                Fallback.CENTER,
-            ),
-            ActionSpec(listOf(GamepadCommand.LIKE), "点赞"),
-            ActionSpec(listOf(GamepadCommand.OPEN_COMMENTS), "评论"),
-            ActionSpec(listOf(GamepadCommand.FOLLOW), "关注"),
-            ActionSpec(listOf(GamepadCommand.COLLECT), "收藏"),
-            ActionSpec(listOf(GamepadCommand.SHARE), "分享"),
-            ActionSpec(listOf(GamepadCommand.BACK), "返回", Fallback.BOTTOM_LEFT),
+            ActionSpec(listOf(GamepadCommand.NAV_UP, GamepadCommand.NAV_DOWN), "切视频"),
+            ActionSpec(listOf(GamepadCommand.CONFIRM, GamepadCommand.PLAY_PAUSE), "暂停"),
+            ActionSpec(listOf(GamepadCommand.BACK), "返回"),
+            ActionSpec(listOf(GamepadCommand.LIKE), "点赞", Placement.BUTTON),
+            ActionSpec(listOf(GamepadCommand.OPEN_COMMENTS), "评论", Placement.BUTTON),
+            ActionSpec(listOf(GamepadCommand.FOLLOW), "关注", Placement.BUTTON),
+            ActionSpec(listOf(GamepadCommand.COLLECT), "收藏", Placement.BUTTON),
+            ActionSpec(listOf(GamepadCommand.SHARE), "分享", Placement.BUTTON),
         )
         ControllerLegend.Mode.GRID -> listOf(
             ActionSpec(
@@ -135,24 +119,16 @@ object ControllerGuide {
                     GamepadCommand.NAV_UP, GamepadCommand.NAV_DOWN,
                     GamepadCommand.NAV_LEFT, GamepadCommand.NAV_RIGHT,
                 ),
-                "选卡片",
+                "选视频",
             ),
             ActionSpec(listOf(GamepadCommand.CONFIRM), "打开"),
-            ActionSpec(
-                listOf(GamepadCommand.FAST_SCROLL_UP, GamepadCommand.FAST_SCROLL_DOWN),
-                "翻页",
-                Fallback.LEFT_EDGE,
-            ),
-            ActionSpec(listOf(GamepadCommand.BACK), "返回", Fallback.BOTTOM_LEFT),
+            ActionSpec(listOf(GamepadCommand.FAST_SCROLL_UP, GamepadCommand.FAST_SCROLL_DOWN), "翻页"),
+            ActionSpec(listOf(GamepadCommand.BACK), "返回"),
         )
         ControllerLegend.Mode.FEED -> listOf(
-            ActionSpec(
-                listOf(GamepadCommand.NAV_UP, GamepadCommand.NAV_DOWN),
-                "滚动",
-                Fallback.LEFT_EDGE,
-            ),
-            ActionSpec(listOf(GamepadCommand.CONFIRM), "点击"),
-            ActionSpec(listOf(GamepadCommand.BACK), "返回", Fallback.BOTTOM_LEFT),
+            ActionSpec(listOf(GamepadCommand.NAV_UP, GamepadCommand.NAV_DOWN), "滚动"),
+            ActionSpec(listOf(GamepadCommand.CONFIRM), "点击", Placement.BUTTON),
+            ActionSpec(listOf(GamepadCommand.BACK), "返回"),
         )
     }
 
@@ -164,56 +140,64 @@ object ControllerGuide {
         extras: List<ExtraAnchor> = emptyList(),
         densityScale: Float = 1f,
     ): List<Callout> {
+        if (screen.isEmpty) return emptyList()
         val scale = safeScale(densityScale)
-        val gap = toPixels(GAP_DP, scale)
         val byCommand = mappings.entries.groupBy({ it.value }, { it.key })
-        val placed = mutableListOf<Callout>()
+        val onButtons = mutableListOf<Callout>()
+        val panel = mutableListOf<Pair<String, String>>()
         for (spec in actionsFor(mode)) {
             val keys = keysFor(spec.commands, byCommand) ?: continue
-            val target = targetFor(spec, anchors, screen, scale) ?: continue
-            placed += Callout(
-                keys = keys,
-                action = spec.action,
-                target = target,
-                badge = placeBadge(target, keys, spec.action, screen, scale),
-            )
+            val target = spec.commands.firstNotNullOfOrNull { anchors[it]?.takeIf { box -> !box.isEmpty } }
+            when {
+                spec.placement != Placement.PANEL && target != null -> onButtons += Callout(
+                    keys = keys,
+                    action = spec.action,
+                    target = target,
+                    badge = placeBadge(target, badgeWidth(keys, "", scale), screen, scale),
+                    showAction = false,
+                )
+                spec.placement != Placement.BUTTON -> panel += keys to spec.action
+            }
         }
         for (extra in extras) {
             if (extra.keys.isBlank() || extra.target.isEmpty) continue
-            placed += Callout(
+            onButtons += Callout(
                 keys = extra.keys,
                 action = extra.action,
                 target = extra.target,
-                badge = placeBadge(extra.target, extra.keys, extra.action, screen, scale),
+                badge = placeBadge(extra.target, badgeWidth(extra.keys, extra.action, scale), screen, scale),
             )
         }
-        return resolveCollisions(placed, screen, gap)
+        return placePanel(panel, screen, scale) +
+            resolveCollisions(onButtons, screen, toPixels(ROW_GAP_DP, scale))
     }
 
-    fun badgeWidth(
-        keys: String,
-        action: String,
-        densityScale: Float = 1f,
-        maxAvailableWidth: Int = Int.MAX_VALUE,
-    ): Int {
-        val scale = safeScale(densityScale)
-        val chars = keys.length + 1 + action.length
-        val maxWidth = minOf(toPixels(BADGE_MAX_WIDTH_DP, scale), maxAvailableWidth).coerceAtLeast(1)
-        val minWidth = minOf(toPixels(BADGE_MIN_WIDTH_DP, scale), maxWidth)
-        val desired = toPixels(BADGE_HORIZONTAL_PADDING_DP + chars * CHAR_WIDTH_DP, scale)
-        return desired.coerceIn(minWidth, maxWidth)
-    }
-
-    fun fallbackRect(screen: Box, fallback: Fallback, densityScale: Float = 1f): Box? {
-        if (screen.isEmpty) return null
-        val scale = safeScale(densityScale)
-        return when (fallback) {
-            Fallback.NONE -> null
-            Fallback.LEFT_EDGE -> ratioRect(screen, 0.12f, 0.50f, toPixels(72, scale))
-            Fallback.CENTER -> ratioRect(screen, 0.50f, 0.42f, toPixels(56, scale))
-            Fallback.BOTTOM_LEFT -> ratioRect(screen, 0.12f, 0.88f, toPixels(56, scale))
-            Fallback.PLAYER -> ratioRect(screen, 0.50f, 0.16f, toPixels(72, scale))
+    private fun placePanel(rows: List<Pair<String, String>>, screen: Box, scale: Float): List<Callout> {
+        val edge = toPixels(EDGE_DP, scale)
+        val height = toPixels(BADGE_HEIGHT_DP, scale)
+        val step = height + toPixels(ROW_GAP_DP, scale)
+        val lowest = (screen.bottom - edge - step * rows.size).coerceAtLeast(screen.top + edge)
+        val top = (screen.top + (screen.height * PANEL_TOP_RATIO).toInt()).coerceAtMost(lowest)
+        val left = screen.left + edge
+        return rows.mapIndexed { index, (keys, action) ->
+            val width = badgeWidth(keys, action, scale).coerceAtMost((screen.width - edge * 2).coerceAtLeast(1))
+            val rowTop = top + step * index
+            val box = Box(left, rowTop, left + width, rowTop + height)
+            Callout(keys = keys, action = action, target = box, badge = box)
         }
+    }
+
+    /** 估算文字宽度：汉字和箭头按 1 个字宽，字母数字按 0.62。绘制时会按实测宽度收紧。 */
+    fun badgeWidth(keys: String, action: String, densityScale: Float = 1f): Int {
+        val scale = safeScale(densityScale)
+        fun textWidth(text: String): Float =
+            text.sumOf { if (it.code < 0x80) 0.62 else 1.0 }.toFloat() * TEXT_SIZE_DP
+        val content = textWidth(keys) +
+            if (action.isEmpty()) 0f else KEY_ACTION_GAP_DP + textWidth(action)
+        return maxOf(
+            ((BADGE_PADDING_DP * 2 + content) * scale).roundToInt(),
+            toPixels(BADGE_HEIGHT_DP, scale),
+        )
     }
 
     fun toPixels(dp: Int, densityScale: Float): Int =
@@ -229,27 +213,22 @@ object ControllerGuide {
         return Box(cx - half, cy - half, cx + half, cy + half)
     }
 
+    /** 每个动作只给一个主按键；完整键位在帮助页查看。 */
     fun keysFor(
         commands: List<GamepadCommand>,
         byCommand: Map<GamepadCommand, List<Int>>,
     ): String? {
-        val codes = commands.flatMap { byCommand[it].orEmpty() }
-        val labels = ControllerLegend.preferredLabels(codes, limit = 4).toMutableList()
-        val isNav = commands.any {
-            it == GamepadCommand.NAV_UP || it == GamepadCommand.NAV_DOWN ||
-                it == GamepadCommand.NAV_LEFT || it == GamepadCommand.NAV_RIGHT
+        val labels = ControllerLegend.preferredLabels(
+            commands.flatMap { byCommand[it].orEmpty() },
+            limit = Int.MAX_VALUE,
+        )
+        return when {
+            commands.any { it in NAV_COMMANDS } ->
+                labels.filter { it in ARROWS }.joinToString("").ifEmpty { "左摇杆" }
+            commands.any { it in FAST_COMMANDS } ->
+                labels.take(2).joinToString(" ").ifEmpty { null }
+            else -> labels.firstOrNull()
         }
-        if (isNav && "左摇杆" !in labels) {
-            labels.add(0, "左摇杆")
-        }
-        if (commands.any {
-                it == GamepadCommand.FAST_SCROLL_UP || it == GamepadCommand.FAST_SCROLL_DOWN
-            } && labels.isNotEmpty() && "右摇杆" !in labels
-        ) {
-            labels.add("右摇杆")
-        }
-        if (labels.isEmpty()) return null
-        return labels.joinToString(" / ")
     }
 
     fun extraKeys(boundKeyCode: Int?): String? {
@@ -258,69 +237,31 @@ object ControllerGuide {
             ?: KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_")
     }
 
-    private fun targetFor(
-        spec: ActionSpec,
-        anchors: Map<GamepadCommand, Box>,
-        screen: Box,
-        densityScale: Float,
-    ): Box? {
-        for (command in spec.commands) {
-            val found = anchors[command]
-            if (found != null && !found.isEmpty) return found
-        }
-        return fallbackRect(screen, spec.fallback, densityScale)
-    }
-
-    internal fun placeBadge(
-        target: Box,
-        keys: String,
-        action: String,
-        screen: Box,
-        densityScale: Float,
-    ): Box {
-        val gap = toPixels(GAP_DP, densityScale)
-        val badgeHeight = toPixels(BADGE_HEIGHT_DP, densityScale)
-        val availableWidth = (screen.width - gap * 2).coerceAtLeast(1)
-        val width = badgeWidth(keys, action, densityScale, availableWidth)
+    /** 右侧按钮栏的标贴在按钮左边，其余按钮贴在上方。 */
+    internal fun placeBadge(target: Box, width: Int, screen: Box, densityScale: Float): Box {
+        val gap = toPixels(BUTTON_GAP_DP, densityScale)
+        val edge = toPixels(EDGE_DP, densityScale)
+        val height = toPixels(BADGE_HEIGHT_DP, densityScale)
         val railLeft = screen.left + (screen.width * 0.70f).toInt()
-        return if (target.centerX >= railLeft) {
-            placeLeft(target, width, badgeHeight, gap, screen)
+        val left: Int
+        var top: Int
+        if (target.centerX >= railLeft) {
+            left = target.left - gap - width
+            top = target.centerY - height / 2
         } else {
-            placeAbove(target, width, badgeHeight, gap, screen)
+            left = target.centerX - width / 2
+            top = target.top - gap - height
+            if (top < screen.top + edge) top = target.bottom + gap
         }
-    }
-
-    private fun placeLeft(
-        target: Box,
-        width: Int,
-        height: Int,
-        gap: Int,
-        screen: Box,
-    ): Box {
-        var left = target.left - gap - width
-        if (left < screen.left + gap) {
-            left = screen.left + gap
-        }
-        var top = target.centerY - height / 2
-        top = top.coerceIn(screen.top + gap, (screen.bottom - gap - height).coerceAtLeast(screen.top + gap))
-        return Box(left, top, left + width, top + height)
-    }
-
-    private fun placeAbove(
-        target: Box,
-        width: Int,
-        height: Int,
-        gap: Int,
-        screen: Box,
-    ): Box {
-        var top = target.top - gap - height
-        if (top < screen.top + gap) {
-            top = target.bottom + gap
-        }
-        top = top.coerceIn(screen.top + gap, (screen.bottom - gap - height).coerceAtLeast(screen.top + gap))
-        var left = target.centerX - width / 2
-        left = left.coerceIn(screen.left + gap, (screen.right - gap - width).coerceAtLeast(screen.left + gap))
-        return Box(left, top, left + width, top + height)
+        val clampedLeft = left.coerceIn(
+            screen.left + edge,
+            (screen.right - edge - width).coerceAtLeast(screen.left + edge),
+        )
+        top = top.coerceIn(
+            screen.top + edge,
+            (screen.bottom - edge - height).coerceAtLeast(screen.top + edge),
+        )
+        return Box(clampedLeft, top, clampedLeft + width, top + height)
     }
 
     private fun resolveCollisions(
@@ -352,4 +293,11 @@ object ControllerGuide {
         return a.left < b.right && a.right > b.left &&
             a.top < b.bottom + gap && a.bottom + gap > b.top
     }
+
+    private val NAV_COMMANDS = setOf(
+        GamepadCommand.NAV_UP, GamepadCommand.NAV_DOWN,
+        GamepadCommand.NAV_LEFT, GamepadCommand.NAV_RIGHT,
+    )
+    private val FAST_COMMANDS = setOf(GamepadCommand.FAST_SCROLL_UP, GamepadCommand.FAST_SCROLL_DOWN)
+    private val ARROWS = setOf("↑", "↓", "←", "→")
 }

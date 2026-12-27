@@ -19,8 +19,6 @@ class CommentNavigator {
     private var busy = false
     private var sessionEpoch = 0L
 
-    fun selectionBounds(): Rect? = anchorBounds?.let { Rect(it) }
-
     fun reset() {
         sessionEpoch++
         anchorKey = null
@@ -177,7 +175,6 @@ class CommentNavigator {
         } else {
             ctx.overlays.highlight(item.bounds, HighlightStyle.COMMENT)
         }
-        ctx.refreshGuide()
     }
 
     private fun reAnchor(targetKey: String, direction: Int, ctx: ControlContext) {

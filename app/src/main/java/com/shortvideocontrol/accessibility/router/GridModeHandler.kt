@@ -1,7 +1,6 @@
 package com.shortvideocontrol.accessibility.router
 
 import android.accessibilityservice.AccessibilityService
-import android.graphics.Rect
 import com.shortvideocontrol.accessibility.GamepadCommand
 import com.shortvideocontrol.accessibility.PageContext
 import com.shortvideocontrol.accessibility.nav.GridNavigator
@@ -18,7 +17,7 @@ class GridModeHandler : ModeHandler {
 
     override fun reset() = navigator.reset()
 
-    fun selectionBounds(): Rect? = navigator.selectionBounds()
+    fun isScrolling(): Boolean = navigator.isScrolling()
 
     fun onContentMoved(ctx: ControlContext) = navigator.onContentMoved(ctx)
 

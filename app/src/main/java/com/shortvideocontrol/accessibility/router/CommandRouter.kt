@@ -1,6 +1,5 @@
 package com.shortvideocontrol.accessibility.router
 
-import android.graphics.Rect
 import android.util.Log
 import com.shortvideocontrol.accessibility.GamepadCommand
 import com.shortvideocontrol.accessibility.PageContext
@@ -67,6 +66,8 @@ class CommandRouter(private val ctx: ControlContext) {
     }
 
     /** 宿主内容可能滚动了：让双列页的选中框跟着卡片走 */
+    fun isScrolling(): Boolean = gridMode.isScrolling()
+
     fun onContentMoved() = gridMode.onContentMoved(ctx)
 
     fun resetSession() {
@@ -74,13 +75,6 @@ class CommandRouter(private val ctx: ControlContext) {
         commentMode.reset()
         shareMode.reset()
         gridMode.reset()
-    }
-
-    fun selectionBounds(page: PageContext): Rect? = when {
-        page.state == PageState.COMMENT_PANEL -> commentMode.selectionBounds()
-        page.state == PageState.SHARE_PANEL -> null
-        page.layout == PageLayout.WATERFALL_FEED -> gridMode.selectionBounds()
-        else -> null
     }
 
     companion object {

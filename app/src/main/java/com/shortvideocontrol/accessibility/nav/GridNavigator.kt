@@ -30,14 +30,16 @@ class GridNavigator {
     private var busy = false
     private var sessionEpoch = 0L
 
-    fun selectionBounds(): Rect? = anchorBounds?.let { Rect(it) }
-
     fun reset() {
         sessionEpoch++
         clearAnchor()
         busy = false
         following = false
     }
+
+    /** 选中卡片正在随列表滚动 */
+    fun isScrolling(): Boolean =
+        following && lastMovedAt != 0L && SystemClock.uptimeMillis() - lastMovedAt < SETTLE_MS
 
     private fun clearAnchor() {
         anchorKey = null
@@ -131,7 +133,6 @@ class GridNavigator {
             anchorNode = cell.node
             ctx.overlays.moveHighlight(cell.bounds)
         }
-        ctx.refreshGuide()
     }
 
     fun move(direction: Direction, ctx: ControlContext): Boolean {
@@ -241,7 +242,6 @@ class GridNavigator {
         // 选中框显示期间就开始跟随，不必等宿主的事件（系统会合并、延迟派发）
         followUntil = SystemClock.uptimeMillis() + FOLLOW_AFTER_SELECT_MS
         onContentMoved(ctx)
-        ctx.refreshGuide()
     }
 
     /**

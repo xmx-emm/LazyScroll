@@ -30,6 +30,23 @@ object RailScanner {
     private val shareKeywords = listOf("分享", "转发", "share")
     private val followKeywords = listOf("关注", "follow")
 
+    /** B站竖屏视频的翻页容器，右栏按钮都在它里面 */
+    private const val STORY_PAGER_ID = "story_view_pager"
+
+    internal enum class RailButton { LIKE, COMMENT, COLLECT, SHARE }
+
+    /**
+     * B站竖屏视频的按钮没有任何文案，只能按 resource-id 认。
+     * 关注按钮（follow）看不出是否已关注，误点会弹出取消关注，因此不在此列。
+     */
+    internal fun storyButtonForId(viewId: String): RailButton? = when (viewId) {
+        "like_layout" -> RailButton.LIKE
+        "comment_layout" -> RailButton.COMMENT
+        "favorite_layout" -> RailButton.COLLECT
+        "share_layout" -> RailButton.SHARE
+        else -> null
+    }
+
     /** 顶部 feed 切换 tab 的常见文案（"关注"出现在这里时是 tab 而不是关注按钮） */
     private val topTabTexts = setOf(
         "关注", "发现", "精选", "附近", "同城", "推荐", "热点", "朋友",
@@ -47,9 +64,12 @@ object RailScanner {
         var share: NodeSnapshot? = null
         val followCandidates = mutableListOf<NodeSnapshot>()
         var topTabCount = 0
+        var inStory = false
+        val storyButtons = mutableMapOf<RailButton, NodeSnapshot>()
 
         NodeUtils.walk(root) { snap ->
             val b = snap.bounds
+            if (snap.viewId == STORY_PAGER_ID) inStory = true
             if (b.isEmpty) return@walk true
 
             // 统计顶部 tab 条（推荐/关注/同城...同处顶部横条）
@@ -62,6 +82,13 @@ object RailScanner {
             val inRail = b.centerX() >= railLeft &&
                     b.width() < screen.width() * 0.35f &&
                     b.height() < screen.height() * 0.2f
+            // 翻页容器里还有上一个/下一个视频的按钮，只认当前屏幕内的
+            if (inStory && inRail && screen.contains(b.centerX(), b.centerY())) {
+                storyButtonForId(snap.viewId)?.let { button ->
+                    storyButtons.getOrPut(button) { snap }
+                    return@walk true
+                }
+            }
             if (inRail) {
                 when {
                     like == null && NodeUtils.matchesAny(snap, likeKeywords) -> like = snap
@@ -87,6 +114,12 @@ object RailScanner {
         val follow = followCandidates.firstOrNull { cand ->
             !(hasTopTabBar && cand.bounds.bottom <= topBandLimit)
         }
-        return RailButtons(like, comment, collect, share, follow)
+        return RailButtons(
+            like = storyButtons[RailButton.LIKE] ?: like,
+            comment = storyButtons[RailButton.COMMENT] ?: comment,
+            collect = storyButtons[RailButton.COLLECT] ?: collect,
+            share = storyButtons[RailButton.SHARE] ?: share,
+            follow = follow,
+        )
     }
 }

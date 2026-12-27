@@ -45,6 +45,38 @@ class ControllerGuideTest {
     }
 
     @Test
+    fun `icon buttons show only the key and general actions form a compact left column`() {
+        val like = ControllerGuide.Box(980, 720, 1060, 820)
+        val density = 3f
+        val callouts = ControllerGuide.place(
+            mode = ControllerLegend.Mode.VIDEO,
+            mappings = defaults,
+            screen = screen,
+            anchors = mapOf(GamepadCommand.LIKE to like),
+            densityScale = density,
+        )
+        assertFalse(callouts.single { it.action == "点赞" }.showAction)
+        val panel = callouts.filter { it.showAction }
+        assertEquals(listOf("↑↓" to "切视频", "A" to "暂停", "B" to "返回"), panel.map { it.keys to it.action })
+        // 列表不能伸到画面中部，也不能互相重叠
+        panel.forEach { assertTrue(it.badge.right < screen.width * 0.3f) }
+        panel.zipWithNext { a, b -> assertTrue(a.badge.bottom < b.badge.top) }
+    }
+
+    @Test
+    fun `each action shows one primary key and fast scroll shows the trigger pair`() {
+        val withTriggers = defaults + mapOf(
+            KeyEvent.KEYCODE_BUTTON_L2 to GamepadCommand.FAST_SCROLL_UP,
+            KeyEvent.KEYCODE_BUTTON_R2 to GamepadCommand.FAST_SCROLL_DOWN,
+        )
+        val keys = ControllerGuide.place(ControllerLegend.Mode.GRID, withTriggers, screen, emptyMap())
+            .associate { it.action to it.keys }
+        assertEquals("L2 R2", keys["翻页"])
+        assertEquals("A", keys["打开"])
+        assertEquals(4, keys.getValue("选视频").length)
+    }
+
+    @Test
     fun `consent agree badge sits above action bounds`() {
         val agree = ControllerGuide.Box(120, 1400, 960, 1520)
         val callouts = ControllerGuide.place(
@@ -72,7 +104,7 @@ class ControllerGuideTest {
             ),
         )
         val actions = callouts.map { it.action }
-        assertTrue(actions.contains("选卡片"))
+        assertTrue(actions.contains("选视频"))
         assertTrue(actions.contains("打开"))
         assertTrue(actions.contains("返回"))
         assertFalse(actions.contains("点赞"))
@@ -136,16 +168,5 @@ class ControllerGuideTest {
         )
         val follow = merged.getValue(GamepadCommand.FOLLOW)
         assertTrue(follow.centerX > screen.width * 0.7f)
-    }
-
-    @Test
-    fun `first visible card prefers the top-left cell`() {
-        val cells = listOf(
-            ControllerGuide.Box(40, 2000, 500, 2500),
-            ControllerGuide.Box(40, 420, 500, 900),
-            ControllerGuide.Box(540, 420, 1000, 900),
-        )
-        val first = ControllerGuideAnchors.firstVisibleCard(cells, screen)
-        assertEquals(ControllerGuide.Box(40, 420, 500, 900), first)
     }
 }
