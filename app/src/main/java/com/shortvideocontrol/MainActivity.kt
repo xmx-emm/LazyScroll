@@ -45,6 +45,7 @@ import com.shortvideocontrol.util.GamepadUtils
 import com.shortvideocontrol.util.OnboardingFlow
 import com.shortvideocontrol.util.SetupChecklist
 import com.shortvideocontrol.util.SetupEnvironment
+import com.shortvideocontrol.util.UpdatePrompt
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 
@@ -292,6 +293,7 @@ class MainActivity : AppCompatActivity() {
         refreshGamepadList()
         updateKeymapSummary()
         if (!AccessibilityServiceStatus.isEnabled(this)) startA11yPoll()
+        UpdatePrompt.autoCheck(this)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

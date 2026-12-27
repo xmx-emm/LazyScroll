@@ -11,7 +11,7 @@
     <uses-permission
         android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
         tools:ignore="ProtectedPermissions" />
-    <!-- 仅用于用户主动点击「检查更新」时拉取发布清单；应用不采集、不上传任何数据 -->
+    <!-- 仅用于检查更新时拉取发布清单（自动检查每天最多一次，可关闭）；应用不采集、不上传任何数据 -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <queries>

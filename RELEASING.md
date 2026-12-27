@@ -21,9 +21,13 @@
    ```
 
 2. **LICENSE**：已采用 MIT（仓库根目录 `LICENSE`）。公开镜像为 GitHub `xmx-emm/LazyScroll`。
-3. **更新检查**（可选）：确定公开下载页后，把 `update.json` 中的 `url` 换成真实 APK 直链，
-   将文件托管到公网可达的固定地址（GitHub raw / Pages 均可），再把该地址填入
-   `app/build.gradle.kts` 的 `UPDATE_MANIFEST_URL`。地址留空时应用内不显示「检查更新」。
+3. **更新检查**：应用同时读取两份清单，地址写在 `app/build.gradle.kts`：
+   - GitHub：最新正式 Release 的附件 `latest.json`
+   - Gitee：`updates` 分支的 `latest.json`，由同步工作流写入
+
+4. **Gitee 同步**（一次性）：在 Gitee 建空的公开仓库 `mengxin_code/LazyScroll`（不要初始化 README），
+   再到 GitHub 仓库 Settings → Secrets and variables → Actions 添加 `GITEE_TOKEN`
+   （Gitee 私人令牌，勾选 `projects` 权限）。
 
 ## 每个版本
 
@@ -51,16 +55,15 @@
 
    GitLab CI 会在 tag 流水线上产出未签名 release 包作参考；对外分发一律使用本机签名的 APK。
 
-5. 发布渠道：
-   - **GitLab（自托管）**：项目页 → Releases → 基于 tag 新建，附上签名 APK 与 CHANGELOG 摘录。
-   - **GitHub（公开）**：`gh release create v2.0 app-release.apk --notes-file <节选>`；
-     首次需先创建公开仓库并推送（`git remote add github ...`）。
-   - APK 命名建议：`LazyScroll-v2.0.apk`，同时附 SHA-256。
+5. 发布到 GitHub：把 `update.json` 的 `url` 和 `notes` 改成本版本的，复制一份为 `latest.json`；
+   先建草稿 Release，传好 `LazyScroll-vX.Y.Z.apk` 和 `latest.json` 两个附件再发布。
 
-6. 发布后：把下载量大的渠道地址回填 `update.json` 并推送，让老版本用户能收到更新提示。
+6. 发布后 `Sync release to Gitee` 自动运行：快进推送 `main` 和 tag，镜像附件并逐个校验 SHA-256，
+   最后更新 Gitee 清单。失败可在 Actions 里重跑，或用 Run workflow 填 tag 补同步；不会强制覆盖已有内容。
+   脚本测试：`node --test scripts/gitee/sync.test.mjs`。
 
 ## 渠道约束
 
 - **不上架 Google Play**：基于无障碍 API 的自动化用途难以通过其政策审核；主渠道为
-  GitHub/GitLab Release 直发 APK。
+  GitHub Release 与 Gitee 镜像直发 APK。
 - 用户问题反馈要求附「导出诊断包」文件（主界面工具卡），模板见 `.gitlab/issue_templates/Bug.md`。

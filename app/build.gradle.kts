@@ -28,10 +28,11 @@ extensions.configure<Any>("android") {
             setProperty("applicationId", "com.shortvideocontrol")
             setProperty("minSdk", 24)
             setProperty("targetSdk", 34)
-            setProperty("versionCode", 4)
-            setProperty("versionName", "2.0")
-            // 发布清单地址（update.json，见 RELEASING.md）；留空则隐藏「检查更新」入口
-            "buildConfigField"("String", "UPDATE_MANIFEST_URL", "\"\"")
+            setProperty("versionCode", 5)
+            setProperty("versionName", "2.0.1")
+            // 发布清单：GitHub 取最新正式 Release 的 latest.json 附件，Gitee 由同步工作流写入 updates 分支（见 RELEASING.md）
+            "buildConfigField"("String", "UPDATE_GITHUB_MANIFEST", "\"https://github.com/xmx-emm/LazyScroll/releases/latest/download/latest.json\"")
+            "buildConfigField"("String", "UPDATE_GITEE_MANIFEST", "\"https://gitee.com/mengxin_code/LazyScroll/raw/updates/latest.json\"")
         }
         if (keystorePropsFile.exists()) {
             "signingConfigs" {

@@ -91,7 +91,7 @@
     <string name="guide_status_todo">○ %s</string>
 
     <string name="guide_welcome_title">欢迎使用躺刷</string>
-    <string name="guide_welcome_body">用游戏手柄刷抖音、B站、快手、小红书：上下切视频、点赞收藏、逐条翻评论、在双列页挑视频。\n\n接下来花 1 分钟完成几项设置：\n· 不需要 Root\n· 只在这几个 App 里接管手柄，切去打游戏完全不受影响\n· 不收集任何数据，只有手动「检查更新」时才联网</string>
+    <string name="guide_welcome_body">用游戏手柄刷抖音、B站、快手、小红书：上下切视频、点赞收藏、逐条翻评论、在双列页挑视频。\n\n接下来花 1 分钟完成几项设置：\n· 不需要 Root\n· 只在这几个 App 里接管手柄，切去打游戏完全不受影响\n· 不收集任何数据，只在检查新版本时联网（每天最多一次，可在帮助页关闭）</string>
 
     <string name="guide_gamepad_title">连接手柄</string>
     <string name="guide_gamepad_body">打开手柄的配对模式，在系统蓝牙设置里连接；有线手柄直接插 USB（可能需要 OTG 转接头）。\n\n连上后按一下手柄上的任意键，测试框里会显示按键名称。</string>
@@ -213,7 +213,7 @@
     <string name="help_faq_body">手柄没反应？——确认主界面「准备工作」里的必做项已完成，并已点「开始控制」；切到目标 App 后会出现模式提示，以及贴在按钮旁的键位引导\n\n按钮点不准？——不同 App 版本布局不同：先切到目标 App 的视频页，再从通知栏点「位置校准」，把彩色圆点拖到实际按钮上保存\n\n后台一会儿就失灵？——在主界面「准备工作」完成「后台运行保护」；小米/红米还需开启自启动并把电池策略设为「无限制」\n\n某个页面识别错误？——在该视频页长按右摇杆采集页面结构，然后在主界面「导出诊断包」，把文件附在问题反馈中\n\n想关掉屏幕上的按键提示？——SELECT+START 长按关闭提示（不会暂停控制）；再按一次则暂停/恢复控制。也可在主界面「屏幕显示」里关掉「按钮旁显示对应按键」\n\n想临时用手柄干别的？——SELECT+START 长按可随时暂停/恢复控制（提示开着时第一次先关提示），也可在「受控应用」里关掉个别 App\n\n摇杆没反应（Android 14 以下）？——摇杆需要悬浮窗权限（见「准备工作」）；只用按键可跳过</string>
     <string name="help_about_title">关于与隐私</string>
     <string name="help_version_format">版本 %s</string>
-    <string name="help_about_body">本应用基于无障碍服务识别页面并执行点击/滑动，仅在抖音、B站、快手、小红书内响应手柄按键，切出后自动放行，不影响用手柄玩游戏。\n不收集、不上传任何数据；所有配置仅保存在本机且不参与系统自动备份。只有你主动点击「检查更新」时才会访问网络拉取版本信息；正式版诊断包会隐藏页面文字，仅在你手动导出并分享时才会离开设备。</string>
+    <string name="help_about_body">本应用基于无障碍服务识别页面并执行点击/滑动，仅在抖音、B站、快手、小红书内响应手柄按键，切出后自动放行，不影响用手柄玩游戏。\n不收集、不上传任何数据；所有配置仅保存在本机且不参与系统自动备份。应用只在检查新版本时联网：打开应用时每天最多自动检查一次，从 GitHub 和 Gitee 读取版本信息，不上传任何内容，可用下方开关关闭；正式版诊断包会隐藏页面文字，仅在你手动导出并分享时才会离开设备。</string>
 
     <!-- 受控应用 -->
     <string name="controlled_apps_title">受控应用</string>
@@ -253,5 +253,9 @@
     <string name="update_check_failed">检查失败，请稍后再试</string>
     <string name="update_available_title">发现新版本 %s</string>
     <string name="update_available_default">有新版本可用</string>
-    <string name="update_download">去下载</string>
+    <string name="auto_check_update">自动检查更新（每天最多一次）</string>
+    <string name="update_download_github">GitHub 下载</string>
+    <string name="update_download_gitee">Gitee 下载</string>
+    <string name="update_later">稍后</string>
+    <string name="update_open_failed">没有可以打开下载链接的浏览器</string>
 </resources>
