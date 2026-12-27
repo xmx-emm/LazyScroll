@@ -86,8 +86,8 @@
         <service
             android:name=".service.GamepadTileService"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_foreground"
-            android:label="手柄控制"
+            android:icon="@drawable/ic_tile"
+            android:label="@string/app_name"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

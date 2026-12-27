@@ -15,6 +15,9 @@
     <string name="btn_start_control">开始控制</string>
     <string name="btn_stop_control">停止控制</string>
     <string name="btn_finish_setup">去开启无障碍服务</string>
+    <string name="btn_add_tile">添加开关到控制中心</string>
+    <string name="tile_added">已添加，下拉控制中心点「躺刷」即可开启或关闭</string>
+    <string name="tile_manual_guide">1. 从屏幕顶部下拉，打开控制中心\n2. 点编辑按钮（铅笔图标）\n3. 在未添加的开关里找到「躺刷」，拖到上面\n\n之后点它就能开启或关闭控制，不用再打开应用。</string>
     <string name="launch_title">快速打开</string>
 
     <!-- 准备工作清单 -->

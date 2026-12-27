@@ -39,6 +39,7 @@ import com.shortvideocontrol.databinding.ActivityMainBinding
 import com.shortvideocontrol.databinding.DialogHudSettingsBinding
 import com.shortvideocontrol.databinding.ItemSetupStepBinding
 import com.shortvideocontrol.service.GamepadInputService
+import com.shortvideocontrol.service.GamepadTileService
 import com.shortvideocontrol.util.AccessibilityServiceStatus
 import com.shortvideocontrol.util.GamepadScanner
 import com.shortvideocontrol.util.GamepadUtils
@@ -226,6 +227,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
+        R.id.menuAddTile -> {
+            addTile()
+            true
+        }
         R.id.menuHelp -> {
             startActivity(Intent(this, HelpActivity::class.java)); true
         }
@@ -466,6 +471,30 @@ class MainActivity : AppCompatActivity() {
             }
             else -> SetupEnvironment.startControl(this)
         }
+    }
+
+    /** 把开关加进控制中心：Android 13+ 由系统弹窗添加，其余系统说明手动步骤 */
+    private fun addTile() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            showAddTileGuide()
+            return
+        }
+        GamepadTileService.requestAdd(this) { added ->
+            if (isFinishing || isDestroyed) return@requestAdd
+            when (added) {
+                true -> Toast.makeText(this, R.string.tile_added, Toast.LENGTH_LONG).show()
+                false -> Unit
+                null -> showAddTileGuide()
+            }
+        }
+    }
+
+    private fun showAddTileGuide() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.btn_add_tile)
+            .setMessage(R.string.tile_manual_guide)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     // ---------------- 状态刷新 ----------------

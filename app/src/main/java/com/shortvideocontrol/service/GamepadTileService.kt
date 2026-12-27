@@ -2,13 +2,17 @@ package com.shortvideocontrol.service
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
+import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import androidx.annotation.RequiresApi
 import com.shortvideocontrol.MainActivity
+import com.shortvideocontrol.R
 import com.shortvideocontrol.util.AccessibilityServiceStatus
 
 class GamepadTileService : TileService() {
@@ -45,9 +49,9 @@ class GamepadTileService : TileService() {
         val tile = qsTile ?: return
         val running = GamepadInputService.isRunning
         tile.state = if (running) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = if (running) "手柄控制中" else "手柄控制"
+        tile.label = getString(R.string.app_name)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = if (running) "点击关闭" else "点击开启"
+            tile.subtitle = if (running) "正在控制" else "点击开启"
         }
         tile.updateTile()
     }
@@ -72,6 +76,30 @@ class GamepadTileService : TileService() {
     }
 
     companion object {
+        /** 请系统弹窗把开关加进控制中心；[onResult] 为 null 表示系统没能处理，需要手动添加 */
+        @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+        fun requestAdd(context: Context, onResult: (added: Boolean?) -> Unit) {
+            try {
+                context.getSystemService(StatusBarManager::class.java).requestAddTileService(
+                    ComponentName(context, GamepadTileService::class.java),
+                    context.getString(R.string.app_name),
+                    Icon.createWithResource(context, R.drawable.ic_tile),
+                    context.mainExecutor,
+                ) { result ->
+                    onResult(
+                        when (result) {
+                            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED,
+                            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> true
+                            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED -> false
+                            else -> null
+                        }
+                    )
+                }
+            } catch (_: Exception) {
+                onResult(null)
+            }
+        }
+
         fun requestStateRefresh(context: Context) {
             requestListeningState(
                 context,
