@@ -68,7 +68,7 @@ object SharePanelScanner {
             }
             val matchingTargets = matchingTargetKeywords(rawLabel)
             if (matchingTargets.isNotEmpty()) {
-                findClickableAnchor(snap.node)?.let { anchor ->
+                NodeUtils.clickableSelfOrAncestor(snap.node)?.let { anchor ->
                     if (targetNodes.add(anchor)) {
                         // Count one share target per clickable item even when
                         // its label contains several known keywords.
@@ -166,17 +166,6 @@ object SharePanelScanner {
         }
     }
 
-    private fun findClickableAnchor(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-        var current: AccessibilityNodeInfo? = node
-        var hops = 0
-        while (current != null && hops < 5) {
-            if (current.isClickable) return current
-            current = current.parent
-            hops++
-        }
-        return null
-    }
-
     private fun isResolverGrid(viewId: String): Boolean {
         val id = viewId.lowercase(Locale.ROOT)
         return id == "resolver_grid" || id == "resolver_list" ||
@@ -187,7 +176,7 @@ object SharePanelScanner {
         val anchors = LinkedHashSet<AccessibilityNodeInfo>()
         NodeUtils.walk(grid) { snap ->
             if (snap.depth > 0) {
-                findClickableAnchor(snap.node)?.let { anchor ->
+                NodeUtils.clickableSelfOrAncestor(snap.node)?.let { anchor ->
                     if (anchor != grid) anchors += anchor
                 }
             }

@@ -53,7 +53,10 @@ object RailScanner {
         "直播", "商城", "团购", "经验", "首页",
     )
 
-    fun scan(root: AccessibilityNodeInfo, screen: Rect): RailButtons {
+    fun scan(root: AccessibilityNodeInfo, screen: Rect): RailButtons =
+        NodeUtils.withTreeCache { scanTree(root, screen) }
+
+    private fun scanTree(root: AccessibilityNodeInfo, screen: Rect): RailButtons {
         if (screen.isEmpty) return RailButtons()
         val railLeft = screen.left + (screen.width() * 0.70f).toInt()
         val topBandLimit = screen.top + (screen.height() * 0.16f).toInt()

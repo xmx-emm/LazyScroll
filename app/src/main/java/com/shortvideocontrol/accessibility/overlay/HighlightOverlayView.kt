@@ -20,7 +20,8 @@ enum class HighlightStyle(val cornerDp: Float, val fillAlpha: Int) {
 
 /**
  * 选中项高亮边框
- * 双描边（外深内亮）保证在任意背景上可见；位置切换带平滑动画，空闲数秒后自动淡出
+ * 双描边（外深内亮）保证在任意背景上可见；位置切换带平滑动画，空闲数秒后自动淡出。
+ * 列表滚动时先隐去、停稳后再出现：节点位置要等宿主应答，快慢不一，逐帧跟随必然抖动
  */
 class HighlightOverlayView(context: Context) : View(context) {
 
@@ -46,6 +47,9 @@ class HighlightOverlayView(context: Context) : View(context) {
 
     private val currentRect = RectF()
     private var hasTarget = false
+
+    /** 滚动中暂时隐去；停稳后由 [settleAt] 恢复 */
+    private var parked = false
     private var style: HighlightStyle = HighlightStyle.CARD
 
     private var moveAnimator: ValueAnimator? = null
@@ -72,9 +76,10 @@ class HighlightOverlayView(context: Context) : View(context) {
         target.inset(-inset, -inset)
 
         moveAnimator?.cancel()
-        if (!hasTarget || currentRect.isEmpty) {
+        if (!hasTarget || parked || currentRect.isEmpty) {
             currentRect.set(target)
             hasTarget = true
+            parked = false
             invalidate()
         } else {
             val from = RectF(currentRect)
@@ -97,19 +102,55 @@ class HighlightOverlayView(context: Context) : View(context) {
         postDelayed(autoHideRunnable, AUTO_HIDE_MS)
     }
 
-    /** 跟随滚动：直接移动，不做动画，也不重置自动隐藏计时 */
-    fun moveTarget(rect: Rect) {
-        if (!hasTarget || visibility != VISIBLE) return
+    /** 列表开始滚动：框正显示时才隐去，已自动淡出的不受影响 */
+    fun park() {
+        if (!hasTarget || parked || visibility != VISIBLE) return
+        parked = true
+        removeCallbacks(autoHideRunnable)
         moveAnimator?.cancel()
+        animateAlpha(0f, PARK_MS)
+    }
+
+    /** 滚动停稳：在卡片的新位置重新出现 */
+    fun settleAt(rect: Rect) {
+        if (!parked) {
+            moveTarget(rect)
+            return
+        }
+        parked = false
+        placeAt(rect)
+        animateAlpha(1f, SETTLE_FADE_MS)
+        postDelayed(autoHideRunnable, AUTO_HIDE_MS)
+    }
+
+    private fun animateAlpha(to: Float, durationMs: Long) {
+        fadeAnimator?.cancel()
+        fadeAnimator = ValueAnimator.ofFloat(alpha, to).apply {
+            duration = durationMs
+            addUpdateListener { anim -> alpha = anim.animatedValue as Float }
+            start()
+        }
+    }
+
+    private fun placeAt(rect: Rect) {
         val inset = 2f * dp
         currentRect.set(rect)
         currentRect.inset(-inset, -inset)
         invalidate()
     }
 
+    /** 小幅位置修正：直接移动，不做动画，也不重置自动隐藏计时 */
+    fun moveTarget(rect: Rect) {
+        if (!hasTarget || visibility != VISIBLE) return
+        moveAnimator?.cancel()
+        placeAt(rect)
+    }
+
     fun clearTarget() {
         removeCallbacks(autoHideRunnable)
+        fadeAnimator?.cancel()
         hasTarget = false
+        parked = false
         moveAnimator?.cancel()
         pulseAnimator.cancel()
         visibility = GONE
@@ -162,5 +203,7 @@ class HighlightOverlayView(context: Context) : View(context) {
 
     companion object {
         private const val AUTO_HIDE_MS = 4000L
+        private const val PARK_MS = 80L
+        private const val SETTLE_FADE_MS = 120L
     }
 }

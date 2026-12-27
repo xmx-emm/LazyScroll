@@ -108,43 +108,22 @@ object BilibiliPageDetector {
         return NodeUtils.collectResourceIds(root)
     }
 
-    private fun hasLiveCardStructure(root: AccessibilityNodeInfo): Boolean {
-        var found = false
-        fun scan(node: AccessibilityNodeInfo) {
-            val id = node.viewIdResourceName
-            if (id == null) {
-                for (i in 0 until node.childCount) node.getChild(i)?.let { scan(it) }
-                return
-            }
-            if (id.contains("watched_text") || id.contains("tvArea") || id.contains("tvTitle")) {
-                found = true
-                return
-            }
-            for (i in 0 until node.childCount) {
-                if (found) return
-                node.getChild(i)?.let { scan(it) }
-            }
-        }
-        scan(root)
-        return found
-    }
+    private fun hasLiveCardStructure(root: AccessibilityNodeInfo): Boolean =
+        NodeUtils.findFirst(root) { snap ->
+            snap.viewId.contains("watched_text") || snap.viewId.contains("tvArea") ||
+                snap.viewId.contains("tvTitle")
+        } != null
 
     private fun getSelectedTabText(root: AccessibilityNodeInfo): String? {
         var result: String? = null
-        fun scan(node: AccessibilityNodeInfo) {
-            val id = node.viewIdResourceName ?: ""
-            if (id.contains("tab_title")) {
-                val text = node.text?.toString() ?: ""
-                if (text.isNotEmpty()) {
-                    val parent = node.parent ?: return
-                    if (parent.isSelected) result = text
-                }
+        NodeUtils.walk(root) { snap ->
+            if (snap.viewId.contains("tab_title") && snap.text.isNotEmpty() &&
+                NodeUtils.parentOf(snap.node)?.isSelected == true
+            ) {
+                result = snap.text
             }
-            for (i in 0 until node.childCount) {
-                node.getChild(i)?.let { scan(it) }
-            }
+            true
         }
-        scan(root)
         return result
     }
 }

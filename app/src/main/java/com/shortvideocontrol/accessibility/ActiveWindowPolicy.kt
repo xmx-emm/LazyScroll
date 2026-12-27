@@ -76,12 +76,19 @@ internal object ActiveWindowPolicy {
 
     /**
      * 悬浮控件（MIUI 笔记侧边条、手机管家边栏等）也会发窗口事件，但类名是普通 View，
-     * 不代表前台应用变了。只在视频 App 正处于前台时使用，真正的切换由 Activity 事件
-     * 或后续的窗口扫描确认。
+     * 不代表前台应用变了。系统音量条（MIUI 的 `miui.systemui.plugin`）用的是对话框类名，
+     * 靠窗口类型识别：[isApplicationWindow] 为 false 表示发出事件的不是应用窗口，null 表示查不到。
+     * 只在视频 App 正处于前台时使用，真正的切换由 Activity 事件或后续的窗口扫描确认。
      */
-    fun isFloatingViewOverVideo(eventClassName: String, foregroundPackage: String): Boolean =
-        VideoApp.isControlPackage(foregroundPackage) &&
-                (eventClassName.startsWith("android.widget.") || eventClassName.startsWith("android.view."))
+    fun isFloatingViewOverVideo(
+        eventPackage: String,
+        eventClassName: String,
+        foregroundPackage: String,
+        isApplicationWindow: Boolean? = null,
+    ): Boolean = VideoApp.isControlPackage(foregroundPackage) && (
+        eventClassName.startsWith("android.widget.") || eventClassName.startsWith("android.view.") ||
+            normalizePackage(eventPackage) == "miui.systemui.plugin" || isApplicationWindow == false
+        )
 
     private fun isOwnWindow(rootPackage: String, ownPackage: String): Boolean {
         val own = normalizePackage(ownPackage)

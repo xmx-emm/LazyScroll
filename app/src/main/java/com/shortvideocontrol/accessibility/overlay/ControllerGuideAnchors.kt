@@ -118,7 +118,7 @@ object ControllerGuideAnchors {
                     anchors[GamepadCommand.CONFIRM] = ControllerGuide.box(it)
                 }
             }
-            // 双列页的操作都在左侧列表里，不需要锚点
+            // 双列页的操作都在右侧列表里，不需要锚点
             ControllerLegend.Mode.GRID -> Unit
             ControllerLegend.Mode.COMMENT -> {
                 closeButton(root, page.commentPanel?.bounds)?.let {

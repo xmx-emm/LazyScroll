@@ -7,18 +7,19 @@
 
     <!-- 主界面：状态卡 -->
     <string name="status_running">正在控制</string>
-    <string name="status_running_detail">切到下面任一 App 即可用手柄操作。长按 Select+Start 可临时暂停，通知栏随时停止。</string>
+    <string name="status_running_detail">打开 App 就能用手柄操作</string>
     <string name="status_ready">准备就绪</string>
-    <string name="status_ready_detail">点「开始控制」，或直接点下方 App 图标打开（会自动开启控制）。</string>
+    <string name="status_ready_detail">点 App 图标直接开刷</string>
     <string name="status_need_setup">还差一步</string>
-    <string name="status_need_setup_detail">需要先开启无障碍服务，才能识别页面并帮你点击、滑动。</string>
+    <string name="status_need_setup_detail">开启无障碍服务后才能用手柄控制</string>
     <string name="btn_start_control">开始控制</string>
     <string name="btn_stop_control">停止控制</string>
     <string name="btn_finish_setup">去开启无障碍服务</string>
     <string name="btn_add_tile">添加开关到控制中心</string>
     <string name="tile_added">已添加，下拉控制中心点「躺刷」即可开启或关闭</string>
     <string name="tile_manual_guide">1. 从屏幕顶部下拉，打开控制中心\n2. 点编辑按钮（铅笔图标）\n3. 在未添加的开关里找到「躺刷」，拖到上面\n\n之后点它就能开启或关闭控制，不用再打开应用。</string>
-    <string name="launch_title">快速打开</string>
+    <string name="settings_title">设置</string>
+    <string name="settings_summary">受控应用、屏幕显示、备份与反馈</string>
 
     <!-- 准备工作清单 -->
     <string name="setup_title">准备工作</string>
@@ -74,7 +75,7 @@
     <string name="show_hud">顶部模式与操作提示</string>
     <string name="show_highlight">选中项高亮边框</string>
     <string name="legend_dismiss_hint">Select+Start 关闭提示</string>
-    <string name="legend_dismissed">键位提示已关闭，可在主界面再开</string>
+    <string name="legend_dismissed">键位提示已关闭，可在设置里再开</string>
     <string name="calibrate_hint">点不准按钮？打开目标 App 的视频页，下拉通知栏点「位置校准」，把圆点拖到真实按钮上。</string>
 
     <!-- 备份与反馈 -->
@@ -82,7 +83,6 @@
     <string name="diagnostics_hint">识别出错时：先在出问题的页面长按右摇杆采集，再导出诊断包附在反馈里。</string>
     <string name="show_control_bounds">开发者：显示识别区域</string>
     <string name="btn_guide">新手引导</string>
-    <string name="version_footer">躺刷 LazyScroll v%s</string>
     <string name="menu_self_check">一键自检</string>
 
     <!-- 新手引导 -->
@@ -206,15 +206,15 @@
     <string name="help_flow_body">1. 连接手柄（蓝牙/USB），主界面「手柄与键位」里按任意键测试
 2. 开启无障碍服务：主界面「准备工作」→ 去开启 → 打开「躺刷」的开关
 3. 建议完成「后台运行保护」和通知权限；Android 14 以下想用摇杆还需悬浮窗权限
-4. 点「开始控制」，或在「快速打开」里直接点 App；页面按钮旁会贴出对应按键
+4. 点「开始控制」，或直接点 App 图标；页面按钮旁会贴出对应按键
 
 随时可以长按 Select+Start 暂停控制，或从通知栏、下拉快捷磁贴停止。</string>
     <string name="help_keys_title">默认键位（Xbox 布局）</string>
-    <string name="help_keys_body">方向键 / 左摇杆　上下切视频 · 选卡片 · 翻评论\nA　确认：暂停/播放 · 打开卡片 · 展开子评论\nB　返回 · 关闭评论区\nX　点赞（视频或选中评论）\nY　打开/关闭评论区\nR1　收藏　　L1　关注\nL2 / R2 / 右摇杆　快速翻页 · 快速滚动\nStart / 按下左摇杆　暂停/播放\nSelect　分享\n\n控制开启后，短视频页会在真实按钮旁显示对应按键（Select+Start 长按关闭，可在主界面「屏幕显示」再开）。所有按键都可在「键位设置」中重新绑定；Switch 系手柄可一键交换 A/B、X/Y。</string>
+    <string name="help_keys_body">方向键 / 左摇杆　上下切视频 · 选卡片 · 翻评论\nA　确认：暂停/播放 · 打开卡片 · 展开子评论\nB　返回 · 关闭评论区\nX　点赞（视频或选中评论）\nY　打开/关闭评论区\nR1　收藏　　L1　关注\nL2 / R2 / 右摇杆　快速翻页 · 快速滚动\nStart / 按下左摇杆　暂停/播放\nSelect　分享\n\n控制开启后，短视频页会在真实按钮旁显示对应按键（Select+Start 长按关闭，可在主界面「设置 → 屏幕显示」再开）。所有按键都可在「键位设置」中重新绑定；Switch 系手柄可一键交换 A/B、X/Y。</string>
     <string name="help_modes_title">页面模式说明</string>
     <string name="help_modes_body">竖屏视频：上下切换视频，点赞、评论、收藏、关注、分享、暂停\n评论区：上下逐条选中（高亮跟随），A 展开子评论，X 给选中评论点赞，右摇杆整屏快滚，B 关闭\n双列/宫格页：方向键在卡片间移动选中，A 打开，到边缘自动翻页\nB站横版详情页：上下滚动，A 播放/暂停，按文本按钮点赞/收藏/关注，Y 切到评论\n分享面板：打开后方向键锁定，B / 分享键 / 评论键关闭，其余按键提示并忽略，避免误发送\n其他页面：上下滚动 + A 点击 + B 返回，手柄始终可用</string>
     <string name="help_faq_title">常见问题</string>
-    <string name="help_faq_body">手柄没反应？——确认主界面「准备工作」里的必做项已完成，并已点「开始控制」；切到目标 App 后会出现模式提示，以及贴在按钮旁的键位引导\n\n按钮点不准？——不同 App 版本布局不同：先切到目标 App 的视频页，再从通知栏点「位置校准」，把彩色圆点拖到实际按钮上保存\n\n后台一会儿就失灵？——在主界面「准备工作」完成「后台运行保护」；小米/红米还需开启自启动并把电池策略设为「无限制」\n\n某个页面识别错误？——在该视频页长按右摇杆采集页面结构，然后在主界面「导出诊断包」，把文件附在问题反馈中\n\n想关掉屏幕上的按键提示？——SELECT+START 长按关闭提示（不会暂停控制）；再按一次则暂停/恢复控制。也可在主界面「屏幕显示」里关掉「按钮旁显示对应按键」\n\n想临时用手柄干别的？——SELECT+START 长按可随时暂停/恢复控制（提示开着时第一次先关提示），也可在「受控应用」里关掉个别 App\n\n摇杆没反应（Android 14 以下）？——摇杆需要悬浮窗权限（见「准备工作」）；只用按键可跳过</string>
+    <string name="help_faq_body">手柄没反应？——确认主界面「准备工作」里的必做项已完成，并已点「开始控制」；切到目标 App 后会出现模式提示，以及贴在按钮旁的键位引导\n\n按钮点不准？——不同 App 版本布局不同：先切到目标 App 的视频页，再从通知栏点「位置校准」，把彩色圆点拖到实际按钮上保存\n\n后台一会儿就失灵？——在主界面「准备工作」完成「后台运行保护」；小米/红米还需开启自启动并把电池策略设为「无限制」\n\n某个页面识别错误？——在该视频页长按右摇杆采集页面结构，然后在主界面「设置」里导出诊断包，把文件附在问题反馈中\n\n想关掉屏幕上的按键提示？——SELECT+START 长按关闭提示（不会暂停控制）；再按一次则暂停/恢复控制。也可在主界面「设置 → 屏幕显示」里关掉「按钮旁显示对应按键」\n\n想临时用手柄干别的？——SELECT+START 长按可随时暂停/恢复控制（提示开着时第一次先关提示），也可在「设置 → 受控应用」里关掉个别 App\n\n摇杆没反应（Android 14 以下）？——摇杆需要悬浮窗权限（见「准备工作」）；只用按键可跳过</string>
     <string name="help_about_title">关于与隐私</string>
     <string name="help_version_format">版本 %s</string>
     <string name="help_about_body">本应用基于无障碍服务识别页面并执行点击/滑动，仅在抖音、B站、快手、小红书内响应手柄按键，切出后自动放行，不影响用手柄玩游戏。\n不收集、不上传任何数据；所有配置仅保存在本机且不参与系统自动备份。应用只在检查新版本时联网：打开应用时每天最多自动检查一次，从 GitHub 和 Gitee 读取版本信息，不上传任何内容，可用下方开关关闭；正式版诊断包会隐藏页面文字，仅在你手动导出并分享时才会离开设备。</string>

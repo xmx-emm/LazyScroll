@@ -27,6 +27,12 @@ class GridNavigator {
     private var following = false
     private var lastMovedAt = 0L
     private var followUntil = 0L
+
+    /** 滚动后新选中的卡片，等它停稳再显示选中框 */
+    private var showWhenStable = false
+
+    /** 选中框因滚动而隐去，停稳后要恢复 */
+    private var hiddenByScroll = false
     private var busy = false
     private var sessionEpoch = 0L
 
@@ -45,11 +51,13 @@ class GridNavigator {
         anchorKey = null
         anchorBounds = null
         anchorNode = null
+        showWhenStable = false
+        hiddenByScroll = false
     }
 
     /**
-     * 列表滚动时逐帧更新选中框。只刷新选中卡片这一个节点，不重扫整页；
-     * 停下后再用卡片文字核对一次，因为列表会把同一个控件复用给别的视频。
+     * 列表滚动时隐去选中框，并留意选中卡片何时停下。只刷新这一个节点，不重扫整页；
+     * 停下后用卡片文字核对一次再显示，因为列表会把同一个控件复用给别的视频。
      */
     fun onContentMoved(ctx: ControlContext) {
         if (anchorNode == null || following) return
@@ -102,14 +110,31 @@ class GridNavigator {
             kotlin.math.abs(bounds.top - previous.top) < ctx.screen.height() / 2
         if (!sameCard) {
             following = false
-            ctx.overlays.clearHighlight()
+            hiddenByScroll = true
+            ctx.overlays.parkHighlight()
             if (!busy) ctx.handler.postDelayed({ realign(epoch, ctx) }, SETTLE_MS)
             return
         }
         if (bounds != previous) {
             lastMovedAt = now
             anchorBounds = bounds
-            ctx.overlays.moveHighlight(bounds)
+            if (kotlin.math.abs(bounds.top - previous.top) > MOVE_TOLERANCE_PX) {
+                hiddenByScroll = true
+                ctx.overlays.parkHighlight()
+            } else {
+                ctx.overlays.moveHighlight(bounds)
+            }
+        }
+        if (now - lastMovedAt >= STABLE_MS) {
+            if (showWhenStable) {
+                showWhenStable = false
+                hiddenByScroll = false
+                ctx.overlays.highlight(bounds, HighlightStyle.CARD)
+            } else if (hiddenByScroll) {
+                following = false
+                if (!busy) realign(epoch, ctx)
+                return
+            }
         }
         if (now - lastMovedAt < SETTLE_MS || now < followUntil) {
             ctx.handler.postDelayed({ followStep(epoch, ctx) }, FRAME_MS)
@@ -120,10 +145,17 @@ class GridNavigator {
     }
 
     /** 滚动停下后核对选中项；卡片已不在屏幕上就取消选中，避免 A 打开别的视频 */
-    private fun realign(epoch: Long, ctx: ControlContext) {
+    private fun realign(epoch: Long, ctx: ControlContext) = NodeUtils.withTreeCache {
+        realignSelection(epoch, ctx)
+    }
+
+    private fun realignSelection(epoch: Long, ctx: ControlContext) {
         if (epoch != sessionEpoch || busy || following) return
         val key = anchorKey ?: return
-        val root = ctx.gestures.root ?: return
+        val root = ctx.gestures.root ?: run {
+            anchorBounds?.let { showSettled(it, ctx) }
+            return
+        }
         val cell = scanCells(root, ctx.screen).firstOrNull { keyOf(it) == key }
         if (cell == null) {
             clearAnchor()
@@ -131,11 +163,24 @@ class GridNavigator {
         } else {
             anchorBounds = Rect(cell.bounds)
             anchorNode = cell.node
-            ctx.overlays.moveHighlight(cell.bounds)
+            showSettled(cell.bounds, ctx)
         }
     }
 
-    fun move(direction: Direction, ctx: ControlContext): Boolean {
+    private fun showSettled(bounds: Rect, ctx: ControlContext) {
+        hiddenByScroll = false
+        if (showWhenStable) {
+            showWhenStable = false
+            ctx.overlays.highlight(bounds, HighlightStyle.CARD)
+        } else {
+            ctx.overlays.settleHighlight(bounds)
+        }
+    }
+
+    fun move(direction: Direction, ctx: ControlContext): Boolean =
+        NodeUtils.withTreeCache { moveSelection(direction, ctx) }
+
+    private fun moveSelection(direction: Direction, ctx: ControlContext): Boolean {
         if (busy) return true
         val root = ctx.gestures.root ?: return false
         val cells = scanCells(root, ctx.screen)
@@ -161,6 +206,7 @@ class GridNavigator {
         if (direction.dy != 0) {
             // 垂直方向到边缘：滚动后重新锚定并前进
             val currentKey = keyOf(current)
+            ctx.overlays.parkHighlight()
             return scrollFeed(direction.dy, ctx) {
                 stepAfterScroll(currentKey, direction, ctx)
             }
@@ -178,7 +224,10 @@ class GridNavigator {
     }
 
     /** 打开选中卡片 */
-    fun confirmSelected(ctx: ControlContext): Boolean {
+    fun confirmSelected(ctx: ControlContext): Boolean =
+        NodeUtils.withTreeCache { openSelection(ctx) }
+
+    private fun openSelection(ctx: ControlContext): Boolean {
         if (busy) return true
         val root = ctx.gestures.root ?: return false
         val cells = scanCells(root, ctx.screen)
@@ -234,11 +283,14 @@ class GridNavigator {
         return if (best != null && boundsArea > 0 && bestOverlap * 100 / boundsArea > 30) best else null
     }
 
-    private fun select(cell: NodeSnapshot, ctx: ControlContext) {
+    private fun select(cell: NodeSnapshot, ctx: ControlContext, afterScroll: Boolean = false) {
         anchorKey = keyOf(cell)
         anchorBounds = Rect(cell.bounds)
         anchorNode = cell.node
-        ctx.overlays.highlight(cell.bounds, HighlightStyle.CARD)
+        hiddenByScroll = false
+        showWhenStable = afterScroll
+        if (afterScroll) lastMovedAt = SystemClock.uptimeMillis()
+        else ctx.overlays.highlight(cell.bounds, HighlightStyle.CARD)
         // 选中框显示期间就开始跟随，不必等宿主的事件（系统会合并、延迟派发）
         followUntil = SystemClock.uptimeMillis() + FOLLOW_AFTER_SELECT_MS
         onContentMoved(ctx)
@@ -314,7 +366,10 @@ class GridNavigator {
         return inter.height() >= bounds.height() * 0.66f
     }
 
-    private fun stepAfterScroll(prevKey: String, direction: Direction, ctx: ControlContext) {
+    private fun stepAfterScroll(prevKey: String, direction: Direction, ctx: ControlContext) =
+        NodeUtils.withTreeCache { selectAfterScroll(prevKey, direction, ctx) }
+
+    private fun selectAfterScroll(prevKey: String, direction: Direction, ctx: ControlContext) {
         val root = ctx.gestures.root ?: return
         val cells = scanCells(root, ctx.screen)
         if (cells.isEmpty()) return
@@ -325,10 +380,10 @@ class GridNavigator {
             anchorNode = prev.node
             val target = findNeighbor(cells, prev, direction)
             if (target != null) {
-                select(target, ctx)
+                select(target, ctx, afterScroll = true)
                 return
             }
-            select(prev, ctx)
+            select(prev, ctx, afterScroll = true)
             return
         }
         // 原卡片已滚出屏幕：选中滚动方向一侧进入屏幕的卡片
@@ -338,7 +393,7 @@ class GridNavigator {
         } else {
             visible.minByOrNull { it.bounds.top }
         } ?: cells.first()
-        select(target, ctx)
+        select(target, ctx, afterScroll = true)
     }
 
     private fun scrollFeed(
@@ -382,8 +437,14 @@ class GridNavigator {
             Handler(HandlerThread("grid-follow").apply { start() }.looper)
         }
 
-        private const val FRAME_MS = 24L
+        private const val FRAME_MS = 50L
+
+        /** 小于这个位移当作布局微调，不隐去选中框 */
+        private const val MOVE_TOLERANCE_PX = 4
         private const val SETTLE_MS = 220L
+
+        /** 卡片这么久没动才显示选中框，避开滚动末尾的减速 */
+        private const val STABLE_MS = 110L
 
         /** 与选中框的自动隐藏时间一致 */
         private const val FOLLOW_AFTER_SELECT_MS = 4000L

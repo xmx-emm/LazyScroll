@@ -2,6 +2,7 @@ package com.shortvideocontrol.accessibility
 
 import android.graphics.Rect
 import android.view.accessibility.AccessibilityNodeInfo
+import java.util.IdentityHashMap
 
 /**
  * 无障碍节点遍历/查找工具
@@ -27,30 +28,103 @@ object NodeUtils {
         val label: String get() = text.ifEmpty { desc }
     }
 
+    /** 已读取过的节点；[children] 在第一次遍历到时才读取 */
+    private class CachedNode(val snap: NodeSnapshot, val parent: CachedNode?) {
+        var children: List<CachedNode>? = null
+    }
+
+    private val treeCache = ThreadLocal<IdentityHashMap<AccessibilityNodeInfo, CachedNode>?>()
+
+    /**
+     * [block] 内对同一棵树的多次遍历只向宿主 App 读取一次。
+     * 读取节点要等宿主主线程应答，而一次页面识别要遍历整棵树好几遍。仅对当前线程有效，
+     * 不要在里面等待界面变化。
+     */
+    fun <T> withTreeCache(block: () -> T): T {
+        if (treeCache.get() != null) return block()
+        treeCache.set(IdentityHashMap())
+        try {
+            return block()
+        } finally {
+            treeCache.remove()
+        }
+    }
+
+    /** 本次扫描读取的节点数，供性能日志使用 */
+    fun cacheStats(): String {
+        val nodes = treeCache.get()?.keys ?: return "无缓存"
+        return "节点 ${nodes.size}（不可见 ${nodes.count { !it.isVisibleToUser }}）"
+    }
+
+    private fun snapshotOf(node: AccessibilityNodeInfo, depth: Int): NodeSnapshot {
+        val rect = Rect()
+        node.getBoundsInScreen(rect)
+        return NodeSnapshot(
+            node = node,
+            bounds = rect,
+            text = node.text?.toString() ?: "",
+            desc = node.contentDescription?.toString() ?: "",
+            viewId = node.viewIdResourceName?.substringAfterLast('/') ?: "",
+            className = node.className?.toString() ?: "",
+            clickable = node.isClickable,
+            scrollable = node.isScrollable,
+            depth = depth,
+        )
+    }
+
     /** 遍历整棵树，对每个节点调用 visitor；visitor 返回 false 时不再深入其子树 */
     fun walk(root: AccessibilityNodeInfo, visitor: (NodeSnapshot) -> Boolean) {
-        val rect = Rect()
+        val cache = treeCache.get()
+        if (cache != null) {
+            walkCached(cache, root, visitor)
+            return
+        }
         fun visit(node: AccessibilityNodeInfo, depth: Int) {
             if (depth > MAX_DEPTH) return
-            node.getBoundsInScreen(rect)
-            val snapshot = NodeSnapshot(
-                node = node,
-                bounds = Rect(rect),
-                text = node.text?.toString() ?: "",
-                desc = node.contentDescription?.toString() ?: "",
-                viewId = node.viewIdResourceName?.substringAfterLast('/') ?: "",
-                className = node.className?.toString() ?: "",
-                clickable = node.isClickable,
-                scrollable = node.isScrollable,
-                depth = depth,
-            )
-            if (!visitor(snapshot)) return
+            if (!visitor(snapshotOf(node, depth))) return
             for (i in 0 until node.childCount) {
                 node.getChild(i)?.let { visit(it, depth + 1) }
             }
         }
         visit(root, 0)
     }
+
+    private fun walkCached(
+        cache: IdentityHashMap<AccessibilityNodeInfo, CachedNode>,
+        root: AccessibilityNodeInfo,
+        visitor: (NodeSnapshot) -> Boolean,
+    ) {
+        val top = cache.getOrPut(root) { CachedNode(snapshotOf(root, 0), null) }
+        fun visit(entry: CachedNode, depth: Int) {
+            if (depth > MAX_DEPTH) return
+            // 从子树开始遍历时，depth 仍相对本次的起点
+            val snap = if (entry.snap.depth == depth) entry.snap else entry.snap.copy(depth = depth)
+            if (!visitor(snap)) return
+            val node = entry.snap.node
+            val children = entry.children ?: (if (isOffScreen(entry)) IntRange.EMPTY else 0 until node.childCount).mapNotNull { i ->
+                node.getChild(i)?.let { child ->
+                    CachedNode(snapshotOf(child, entry.snap.depth + 1), entry).also { cache[child] = it }
+                }
+            }.also { entry.children = it }
+            children.forEach { visit(it, depth + 1) }
+        }
+        visit(top, 0)
+    }
+
+    /**
+     * 整块在窗口外的容器（翻页列表里前后两个视频、没切过去的标签页）不再往下读：
+     * 抖音视频页约七成节点属于这类，还会让别的标签页的控件干扰识别。
+     */
+    private fun isOffScreen(entry: CachedNode): Boolean {
+        if (entry.parent == null || entry.snap.node.isVisibleToUser) return false
+        var top: CachedNode = entry
+        while (true) top = top.parent ?: break
+        val bounds = entry.snap.bounds
+        return bounds.isEmpty || (!top.snap.bounds.isEmpty && !Rect.intersects(bounds, top.snap.bounds))
+    }
+
+    fun parentOf(node: AccessibilityNodeInfo): AccessibilityNodeInfo? =
+        treeCache.get()?.get(node)?.parent?.snap?.node ?: node.parent
 
     /** 收集满足条件的所有节点快照 */
     fun collect(root: AccessibilityNodeInfo, predicate: (NodeSnapshot) -> Boolean): List<NodeSnapshot> {
@@ -119,15 +193,18 @@ object NodeUtils {
                 hasClickableSelfOrAncestor(snap.node)
     }
 
-    fun hasClickableSelfOrAncestor(node: AccessibilityNodeInfo): Boolean {
+    fun hasClickableSelfOrAncestor(node: AccessibilityNodeInfo): Boolean =
+        clickableSelfOrAncestor(node) != null
+
+    fun clickableSelfOrAncestor(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         var current: AccessibilityNodeInfo? = node
         var hops = 0
         while (current != null && hops < 5) {
-            if (current.isClickable) return true
-            current = current.parent
+            if (current.isClickable) return current
+            current = parentOf(current)
             hops++
         }
-        return false
+        return null
     }
 
     /** 找页面中最大的可滚动列表节点（可限定必须与 region 相交） */

@@ -191,6 +191,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
     private fun refreshPage(): PageContext? = applyScan(scan(scanInput()))
 
     private fun requestScan() {
+        if (!controlActive()) return
         if (scanInFlight) {
             scanAgain = true
             return
@@ -226,7 +227,9 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
     private fun minScanGapMs(): Long = lastDetectCostMs.coerceIn(200L, 1500L)
 
     /** 只读取界面、不改任何状态，可在后台线程执行 */
-    private fun scan(input: ScanInput): ScanResult {
+    private fun scan(input: ScanInput): ScanResult = NodeUtils.withTreeCache { scanWindow(input) }
+
+    private fun scanWindow(input: ScanInput): ScanResult {
         val started = android.os.SystemClock.uptimeMillis()
         val active = rootInActiveWindow ?: return ScanResult.Keep
         var root = active
@@ -280,8 +283,8 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
             ScanResult.Keep
         } finally {
             lastDetectCostMs = android.os.SystemClock.uptimeMillis() - started
-            if (lastDetectCostMs > 800L) {
-                Log.d(TAG, "页面扫描耗时 ${lastDetectCostMs}ms（${Thread.currentThread().name}）")
+            if (lastDetectCostMs > 300L) {
+                Log.d(TAG, "页面扫描耗时 ${lastDetectCostMs}ms，${NodeUtils.cacheStats()}（${Thread.currentThread().name}）")
             }
         }
     }
@@ -351,6 +354,13 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
     private fun activeRootPackage(): String =
         if (GamepadInputService.hasOverlayFocus()) packageName
         else rootInActiveWindow?.packageName?.toString().orEmpty()
+
+    /** 只看窗口列表，不读取节点；窗口还没登记或已消失时返回 null */
+    private fun isApplicationWindow(windowId: Int): Boolean? = try {
+        windows.firstOrNull { it.id == windowId }?.let { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+    } catch (_: Exception) {
+        null
+    }
 
     /** 仅当 [hostPackage] 是最上层的应用窗口时返回它；切到桌面或其他应用后立即失效 */
     private fun topHostRoot(hostPackage: String): AccessibilityNodeInfo? = try {
@@ -466,6 +476,8 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
+        // 控制没开时不读取任何界面；开启时 onControlStarted 会从头识别一次
+        if (!controlActive()) return
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 checkImeVisibility()
@@ -496,12 +508,16 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
                     return
                 }
                 if (!VideoApp.isControlPackage(pkg) && ActiveWindowPolicy.isFloatingViewOverVideo(
-                        event.className?.toString().orEmpty(), foregroundPkg,
+                        eventPackage = pkg,
+                        eventClassName = event.className?.toString().orEmpty(),
+                        foregroundPackage = foregroundPkg,
+                        isApplicationWindow = isApplicationWindow(event.windowId),
                     )
                 ) {
                     schedulePageRefresh(150L)
                     return
                 }
+                if (awaitWindowType(event, pkg)) return
                 if (pkg != foregroundPkg) {
                     // The editor is tied to the host page captured when it
                     // opened; never carry it over a resolver, lock screen, or
@@ -515,27 +531,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
                     return
                 }
                 if (pkg != foregroundPkg) {
-                    Log.d(TAG, "窗口切换：$foregroundPkg → $pkg (${event.className})")
-                    // A held stick or delayed long-press belongs to the old
-                    // foreground session and must not cross an app boundary.
-                    resetInputSession()
-                    foregroundPkg = pkg
-                    scanEpoch++
-                    // Invalidate the short-lived page cache immediately. A
-                    // key event can arrive before the delayed refresh below;
-                    // retaining the previous video page would otherwise
-                    // consume the first button press in a game or launcher.
-                    cachedPage = null
-                    cachedAt = 0L
-                    val app = VideoApp.fromPackage(pkg)
-                    val isVideoApp = VideoApp.isControlPackage(pkg)
-                    if (isVideoApp) lastVideoPkg = pkg
-                    else lastVideoPkg = ""
-                    // 已在设置中关闭控制的 App 不附加兼容悬浮窗
-                    GamepadInputService.notifyForegroundApp(
-                        isVideoApp && ControlPreferences.isAppControlEnabled(this, app)
-                    )
-                    if (!isVideoApp) overlays.clearHighlight()
+                    onForegroundAppChanged(pkg, event.className)
                 } else if (event.className?.endsWith("Activity") == true) {
                     // 同一 App 内换了界面（例如从首页打开视频）：正在进行的扫描和缓存都是上一页的
                     scanEpoch++
@@ -570,6 +566,55 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
             }
             else -> Unit
         }
+    }
+
+    /** 刚弹出的窗口还没进窗口列表时，已等待过的窗口 id */
+    private var awaitedWindowId = -1
+
+    /**
+     * 窗口事件有时早于窗口列表更新，分不清是换了 App 还是弹了个浮层（如小米的音效窗口）。
+     * 视频 App 在前台时先等一下再判断；返回 true 表示本次事件稍后处理。
+     */
+    private fun awaitWindowType(event: AccessibilityEvent, pkg: String): Boolean {
+        val windowId = event.windowId
+        if (windowId < 0 || VideoApp.isControlPackage(pkg) || !VideoApp.isControlPackage(foregroundPkg)) return false
+        if (isApplicationWindow(windowId) != null) return false
+        val epoch = scanEpoch
+        val className = event.className?.toString()
+        if (awaitedWindowId == windowId) return true
+        awaitedWindowId = windowId
+        handler.postDelayed({
+            if (awaitedWindowId == windowId) awaitedWindowId = -1
+            if (controlActive() && epoch == scanEpoch && pkg != foregroundPkg) {
+                // 仍然查不到说明只是一闪而过；真的换了 App 时，扫描会发现视频窗口已不在最上层
+                if (isApplicationWindow(windowId) == true) onForegroundAppChanged(pkg, className)
+                schedulePageRefresh(100L)
+            }
+        }, WINDOW_TYPE_WAIT_MS)
+        return true
+    }
+
+    private fun onForegroundAppChanged(pkg: String, className: CharSequence?) {
+        Log.d(TAG, "窗口切换：$foregroundPkg → $pkg ($className)")
+        // A held stick or delayed long-press belongs to the old
+        // foreground session and must not cross an app boundary.
+        resetInputSession()
+        foregroundPkg = pkg
+        scanEpoch++
+        // Invalidate the short-lived page cache immediately. A
+        // key event can arrive before the delayed refresh below;
+        // retaining the previous video page would otherwise
+        // consume the first button press in a game or launcher.
+        cachedPage = null
+        cachedAt = 0L
+        val app = VideoApp.fromPackage(pkg)
+        val isVideoApp = VideoApp.isControlPackage(pkg)
+        lastVideoPkg = if (isVideoApp) pkg else ""
+        // 已在设置中关闭控制的 App 不附加兼容悬浮窗
+        GamepadInputService.notifyForegroundApp(
+            isVideoApp && ControlPreferences.isAppControlEnabled(this, app)
+        )
+        if (!isVideoApp) overlays.clearHighlight()
     }
 
     // ---------------- 输入法窗口监测（兼容悬浮窗让位，仅 Android 14 以下需要） ----------------
@@ -1009,14 +1054,10 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         cachedPage = null
         cachedAt = 0L
         checkImeVisibility(forceNotify = true)
-        val page = refreshPage()
-        GamepadInputService.notifyForegroundApp(
-            page != null && page.isShortVideoApp &&
-                    ControlPreferences.isAppControlEnabled(this, page.app)
-        )
         overlays.showMode("手柄控制已开启")
+        // 识别可能要几秒，不能在主线程等；扫描完成后由 applyScan 挂上摇杆悬浮窗
+        requestScan()
         refreshDebugOverlay()
-        schedulePageRefresh(100L)
     }
 
     fun onControlStopped() {
@@ -1024,7 +1065,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         overlays.hidePositionEditor()
         overlays.clearHighlight()
         overlays.hideLegend()
-        overlays.showFeedback("手柄控制已关闭")
+        overlays.showStopped("手柄控制已关闭")
         overlays.setDebugBounds(false, null)
         // Do not let a resolver opened by a previous session inherit the old
         // video host when the control switch is enabled again.
@@ -1195,6 +1236,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
     companion object {
         private const val TAG = "ShortVideoA11y"
         private const val MAX_REFRESH_WAIT_MS = 600L
+        private const val WINDOW_TYPE_WAIT_MS = 120L
         private const val PENDING_COMMAND_MAX_MS = 3000L
         private const val MAX_PENDING_COMMANDS = 3
         private const val PAGE_CACHE_MS = 350L
@@ -1203,6 +1245,9 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         const val DUMP_FILE_NAME = "page_dump_latest.txt"
         private val OWN_ACTIVITY_CLASSES = setOf(
             "com.shortvideocontrol.MainActivity",
+            "com.shortvideocontrol.OnboardingActivity",
+            "com.shortvideocontrol.GamepadActivity",
+            "com.shortvideocontrol.SettingsActivity",
             "com.shortvideocontrol.KeyMappingActivity",
             "com.shortvideocontrol.CustomControlActivity",
             "com.shortvideocontrol.HelpActivity",

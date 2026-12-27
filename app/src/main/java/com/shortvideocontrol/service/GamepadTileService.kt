@@ -14,12 +14,19 @@ import androidx.annotation.RequiresApi
 import com.shortvideocontrol.MainActivity
 import com.shortvideocontrol.R
 import com.shortvideocontrol.util.AccessibilityServiceStatus
+import java.lang.ref.WeakReference
 
 class GamepadTileService : TileService() {
 
     override fun onStartListening() {
         super.onStartListening()
+        listening = WeakReference(this)
         updateTile()
+    }
+
+    override fun onStopListening() {
+        if (listening?.get() === this) listening = null
+        super.onStopListening()
     }
 
     override fun onClick() {
@@ -100,7 +107,14 @@ class GamepadTileService : TileService() {
             }
         }
 
+        /** 控制中心正展开时的磁贴；此时 requestListeningState 不会再次回调，要直接更新 */
+        private var listening: WeakReference<GamepadTileService>? = null
+
         fun requestStateRefresh(context: Context) {
+            listening?.get()?.let {
+                it.updateTile()
+                return
+            }
             requestListeningState(
                 context,
                 ComponentName(context, GamepadTileService::class.java),

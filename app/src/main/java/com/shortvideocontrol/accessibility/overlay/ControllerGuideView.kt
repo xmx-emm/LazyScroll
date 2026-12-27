@@ -10,7 +10,7 @@ import com.shortvideocontrol.R
 import com.shortvideocontrol.config.ControlPreferences
 
 /**
- * 全屏键位引导：图标按钮旁只贴按键，通用操作收在左侧小列表，不拦截触摸。
+ * 全屏键位引导：图标右上角只贴按键小标，通用操作收在右侧小列表，不拦截触摸。
  */
 class ControllerGuideView(context: Context) : View(context) {
 
@@ -21,12 +21,16 @@ class ControllerGuideView(context: Context) : View(context) {
     private val windowLocation = IntArray(2)
     private val badgeRect = RectF()
     private val padding = ControllerGuide.BADGE_PADDING_DP * dp * scale
+    private val keyBadgePadding = ControllerGuide.KEY_BADGE_PADDING_DP * dp * scale
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFFC4B5FD.toInt()
         textSize = ControllerGuide.TEXT_SIZE_DP * dp * scale
         isFakeBoldText = true
+    }
+    private val keyBadgePaint = Paint(keyPaint).apply {
+        textSize = ControllerGuide.KEY_TEXT_SIZE_DP * dp * scale
     }
     private val actionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
@@ -76,41 +80,41 @@ class ControllerGuideView(context: Context) : View(context) {
 
     private fun drawKeyOnly(canvas: Canvas, callout: ControllerGuide.Callout) {
         val badge = callout.badge
-        // 右边缘紧贴按钮，按实测文字宽度收紧左侧
-        val width = maxOf(keyPaint.measureText(callout.keys) + padding * 2f, badge.height.toFloat())
-            .coerceAtMost(badge.width.toFloat())
-        val left = if (badge.right <= callout.target.left) badge.right - width else badge.exactCenterX() - width / 2f
+        val textWidth = keyBadgePaint.measureText(callout.keys)
+        val width = maxOf(textWidth + keyBadgePadding * 2f, badge.height.toFloat())
+        val left = badge.exactCenterX() - width / 2f
         badgeRect.set(left, badge.top.toFloat(), left + width, badge.bottom.toFloat())
         drawPill(canvas)
-        val textX = badgeRect.centerX() - keyPaint.measureText(callout.keys) / 2f
-        canvas.drawText(callout.keys, textX, baseline(badgeRect), keyPaint)
+        canvas.drawText(callout.keys, badgeRect.centerX() - textWidth / 2f, baseline(badgeRect, keyBadgePaint), keyBadgePaint)
     }
 
     private fun drawKeyWithAction(canvas: Canvas, callout: ControllerGuide.Callout) {
         val badge = callout.badge
         val gap = ControllerGuide.KEY_ACTION_GAP_DP * dp * scale
         val keyWidth = keyPaint.measureText(callout.keys)
-        val available = width + windowLocation[0] - badge.left - keyWidth - gap - padding * 2f
+        val alignRight = isRightPanelRow(callout)
+        val room = if (alignRight) badge.right.toFloat() else (width + windowLocation[0] - badge.left).toFloat()
+        val available = room - keyWidth - gap - padding * 2f
         val action = fitText(callout.action, actionPaint, available)
         val pillWidth = padding * 2f + keyWidth + gap + actionPaint.measureText(action)
-        badgeRect.set(
-            badge.left.toFloat(), badge.top.toFloat(),
-            badge.left + pillWidth, badge.bottom.toFloat(),
-        )
+        val left = if (alignRight) badge.right - pillWidth else badge.left.toFloat()
+        badgeRect.set(left, badge.top.toFloat(), left + pillWidth, badge.bottom.toFloat())
         drawPill(canvas)
-        val textY = baseline(badgeRect)
-        canvas.drawText(callout.keys, badge.left + padding, textY, keyPaint)
-        canvas.drawText(action, badge.left + padding + keyWidth + gap, textY, actionPaint)
+        val textY = baseline(badgeRect, keyPaint)
+        canvas.drawText(callout.keys, left + padding, textY, keyPaint)
+        canvas.drawText(action, left + padding + keyWidth + gap, textY, actionPaint)
     }
 
     private fun drawDismissHint(canvas: Canvas) {
-        // 跟在左侧列表下面；没有列表（如分享面板）时不显示
-        val last = callouts.filter { it.showAction && it.target == it.badge }.maxByOrNull { it.badge.bottom } ?: return
+        // 放在列表上面，下面是头像和按钮；没有列表（如分享面板）时不显示
+        val first = callouts.filter(::isPanelRow).minByOrNull { it.badge.top } ?: return
+        val text = context.getString(R.string.legend_dismiss_hint)
+        val x = if (isRightPanelRow(first)) first.badge.right - hintPaint.measureText(text) else first.badge.left.toFloat()
         hintPaint.setShadowLayer(3f * dp, 0f, 1f, Color.BLACK)
         canvas.drawText(
-            context.getString(R.string.legend_dismiss_hint),
-            last.badge.left.toFloat(),
-            last.badge.bottom + 14f * dp * scale,
+            text,
+            x,
+            first.badge.top - 6f * dp * scale,
             hintPaint,
         )
         hintPaint.clearShadowLayer()
@@ -121,8 +125,14 @@ class ControllerGuideView(context: Context) : View(context) {
         canvas.drawRoundRect(badgeRect, radius, radius, fillPaint)
     }
 
-    private fun baseline(rect: RectF): Float =
-        rect.centerY() - (keyPaint.ascent() + keyPaint.descent()) / 2f
+    private fun isPanelRow(callout: ControllerGuide.Callout): Boolean =
+        callout.showAction && callout.target == callout.badge
+
+    private fun isRightPanelRow(callout: ControllerGuide.Callout): Boolean =
+        isPanelRow(callout) && callout.badge.centerX > windowLocation[0] + width / 2
+
+    private fun baseline(rect: RectF, paint: Paint): Float =
+        rect.centerY() - (paint.ascent() + paint.descent()) / 2f
 
     private fun fitText(text: String, paint: Paint, maxWidth: Float): String {
         if (text.isEmpty() || maxWidth <= 0f) return ""

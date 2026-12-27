@@ -38,6 +38,10 @@ object SetupChecklist {
         val next: Step?,
     ) {
         val allDone: Boolean get() = next == null
+
+        /** 平时只列未完成的，展开后列出全部 */
+        fun visibleItems(expanded: Boolean): List<Item> = if (expanded) items else items.filterNot { it.done }
+
         val canStartControl: Boolean
             get() = items.first { it.step == Step.ACCESSIBILITY }.done
     }

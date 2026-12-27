@@ -66,4 +66,4 @@
 
 - **不上架 Google Play**：基于无障碍 API 的自动化用途难以通过其政策审核；主渠道为
   GitHub Release 与 Gitee 镜像直发 APK。
-- 用户问题反馈要求附「导出诊断包」文件（主界面工具卡），模板见 `.gitlab/issue_templates/Bug.md`。
+- 用户问题反馈要求附「导出诊断包」文件（主界面「设置 → 备份与反馈」），模板见 `.gitlab/issue_templates/Bug.md`。

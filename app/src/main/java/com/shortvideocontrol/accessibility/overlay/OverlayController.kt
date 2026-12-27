@@ -52,7 +52,17 @@ class OverlayController(private val service: AccessibilityService) {
         }
     }
 
-    /** 选中框随滚动移动；框已自动淡出时不会重新显示 */
+    /** 列表滚动期间暂时隐去选中框，停稳后用 [settleHighlight] 恢复 */
+    fun parkHighlight() {
+        handler.post { highlightView?.park() }
+    }
+
+    fun settleHighlight(rect: Rect) {
+        val target = Rect(rect)
+        handler.post { highlightView?.settleAt(target) }
+    }
+
+    /** 小幅修正选中框位置；框已自动淡出时不会重新显示 */
     fun moveHighlight(rect: Rect) {
         val target = Rect(rect)
         handler.post { highlightView?.moveTarget(target) }
@@ -74,6 +84,12 @@ class OverlayController(private val service: AccessibilityService) {
         if (!ControlPreferences.isHudEnabled(service)) return
         Log.d(TAG, "showFeedback: $text")
         handler.post { ensureHud()?.showFeedback(text, isError) }
+    }
+
+    /** 控制已关闭：之后不再恢复显示之前的页面模式 */
+    fun showStopped(text: String) {
+        if (!ControlPreferences.isHudEnabled(service)) return
+        handler.post { ensureHud()?.showStopped(text) }
     }
 
     /** 常驻状态提示（暂停等重要状态），即使 HUD 开关关闭也显示，避免用户不知情 */

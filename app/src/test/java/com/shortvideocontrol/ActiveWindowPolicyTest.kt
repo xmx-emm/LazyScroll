@@ -147,12 +147,22 @@ class ActiveWindowPolicyTest {
     @Test
     fun `floating views over a video app are not treated as leaving it`() {
         val bili = "tv.danmaku.bili"
-        assertTrue(ActiveWindowPolicy.isFloatingViewOverVideo("android.widget.LinearLayout", bili))
-        assertTrue(ActiveWindowPolicy.isFloatingViewOverVideo("android.view.View", bili))
-        assertFalse(ActiveWindowPolicy.isFloatingViewOverVideo("com.miui.home.launcher.Launcher", bili))
-        assertFalse(ActiveWindowPolicy.isFloatingViewOverVideo("android.app.Dialog", bili))
-        assertFalse(ActiveWindowPolicy.isFloatingViewOverVideo("android.widget.FrameLayout", "com.example.game"))
-        assertFalse(ActiveWindowPolicy.isFloatingViewOverVideo("", bili))
+        assertTrue(ActiveWindowPolicy.isFloatingViewOverVideo("com.vendor.widget", "android.widget.LinearLayout", bili))
+        assertTrue(ActiveWindowPolicy.isFloatingViewOverVideo("com.vendor.widget", "android.view.View", bili))
+        assertFalse(ActiveWindowPolicy.isFloatingViewOverVideo("com.vendor.widget", "com.miui.home.launcher.Launcher", bili))
+        assertFalse(ActiveWindowPolicy.isFloatingViewOverVideo("com.vendor.widget", "android.app.Dialog", bili))
+        assertFalse(ActiveWindowPolicy.isFloatingViewOverVideo("com.vendor.widget", "android.widget.FrameLayout", "com.example.game"))
+        assertFalse(ActiveWindowPolicy.isFloatingViewOverVideo("com.vendor.widget", "", bili))
+    }
+
+    @Test
+    fun `volume panel and other system windows do not end the video session`() {
+        val douyin = "com.ss.android.ugc.aweme"
+        val volumeClass = "com.android.systemui.miui.volume.MiuiVolumeDialogImpl\$CustomDialog"
+        assertTrue(ActiveWindowPolicy.isFloatingViewOverVideo("miui.systemui.plugin", volumeClass, douyin))
+        assertTrue(ActiveWindowPolicy.isFloatingViewOverVideo("com.vendor.volume", "android.app.Dialog", douyin, false))
+        assertFalse(ActiveWindowPolicy.isFloatingViewOverVideo("com.example.game", "android.app.Dialog", douyin, true))
+        assertFalse(ActiveWindowPolicy.isFloatingViewOverVideo("miui.systemui.plugin", volumeClass, "com.example.game"))
     }
 
     @Test

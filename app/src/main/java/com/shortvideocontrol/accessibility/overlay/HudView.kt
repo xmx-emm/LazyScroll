@@ -76,6 +76,11 @@ class HudView(context: Context) : LinearLayout(context) {
         show(text, accent = !isError, durationMs = feedbackDurationMs, errorTint = isError)
     }
 
+    fun showStopped(text: String) {
+        stickyModeText = ""
+        showFeedback(text)
+    }
+
     /** 常驻状态提示（如控制暂停），不自动淡出，直到下一次任意显示覆盖 */
     fun showPersistent(text: String) {
         stickyModeText = ""

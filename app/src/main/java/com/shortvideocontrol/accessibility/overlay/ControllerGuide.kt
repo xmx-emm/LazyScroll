@@ -28,7 +28,7 @@ object ControllerGuide {
 
     fun box(rect: Rect): Box = Box(rect.left, rect.top, rect.right, rect.bottom)
 
-    /** [showAction] 为 false 时只画按键：贴在图标按钮旁，图标本身已说明用途 */
+    /** [showAction] 为 false 时只画按键小标：贴在图标按钮上，图标本身已说明用途 */
     data class Callout(
         val keys: String,
         val action: String,
@@ -44,10 +44,10 @@ object ControllerGuide {
     )
 
     enum class Placement {
-        /** 屏幕左侧的小列表：没有对应按钮的通用操作 */
+        /** 屏幕右侧的小列表：没有对应按钮的通用操作 */
         PANEL,
 
-        /** 贴在对应按钮旁，只显示按键；找不到按钮就不显示 */
+        /** 贴在对应按钮上，只显示按键；找不到按钮就不显示 */
         BUTTON,
 
         /** 优先贴按钮，找不到按钮时放进列表 */
@@ -62,13 +62,27 @@ object ControllerGuide {
 
     // Geometry inputs are dp; callers supply density × HUD scale before placing on screen.
     const val TEXT_SIZE_DP = 10
-    const val BADGE_HEIGHT_DP = 20
+    const val BADGE_HEIGHT_DP = 18
     const val BADGE_PADDING_DP = 6
     const val KEY_ACTION_GAP_DP = 5
     const val BUTTON_GAP_DP = 2
-    const val ROW_GAP_DP = 4
+    const val ROW_GAP_DP = 3
     const val EDGE_DP = 8
     private const val PANEL_TOP_RATIO = 0.42f
+
+    /** 图标上的按键小标 */
+    const val KEY_TEXT_SIZE_DP = 9
+    const val KEY_BADGE_HEIGHT_DP = 15
+    const val KEY_BADGE_PADDING_DP = 4
+    private const val KEY_EDGE_DP = 2
+
+    /** 图标右上角相对按钮中心的横向偏移；按钮区域通常比图标宽，不能直接用右边界 */
+    private const val ICON_CORNER_DP = 9
+    private const val KEY_RAISE_DP = 4
+
+    /** 右栏最上面的按钮之上还有作者头像，列表要再往上让开 */
+    private const val AVATAR_CLEARANCE_DP = 80
+    private const val RAIL_LEFT_RATIO = 0.70f
 
     fun actionsFor(mode: ControllerLegend.Mode): List<ActionSpec> = when (mode) {
         ControllerLegend.Mode.CONSENT -> listOf(
@@ -149,13 +163,16 @@ object ControllerGuide {
             val keys = keysFor(spec.commands, byCommand) ?: continue
             val target = spec.commands.firstNotNullOfOrNull { anchors[it]?.takeIf { box -> !box.isEmpty } }
             when {
-                spec.placement != Placement.PANEL && target != null -> onButtons += Callout(
-                    keys = keys,
-                    action = spec.action,
-                    target = target,
-                    badge = placeBadge(target, badgeWidth(keys, "", scale), screen, scale),
-                    showAction = false,
-                )
+                spec.placement != Placement.PANEL && target != null -> {
+                    val shortKeys = SHORT_KEYS[keys] ?: keys
+                    onButtons += Callout(
+                        keys = shortKeys,
+                        action = spec.action,
+                        target = target,
+                        badge = placeKeyBadge(target, shortKeys, screen, scale),
+                        showAction = false,
+                    )
+                }
                 spec.placement != Placement.BUTTON -> panel += keys to spec.action
             }
         }
@@ -165,27 +182,71 @@ object ControllerGuide {
                 keys = extra.keys,
                 action = extra.action,
                 target = extra.target,
-                badge = placeBadge(extra.target, badgeWidth(extra.keys, extra.action, scale), screen, scale),
+                badge = placeBadge(
+                    extra.target,
+                    badgeWidth(extra.keys, extra.action, scale),
+                    toPixels(BADGE_HEIGHT_DP, scale),
+                    screen,
+                    scale,
+                ),
             )
         }
-        return placePanel(panel, screen, scale) +
+        val railTop = if (mode != ControllerLegend.Mode.VIDEO) null else {
+            onButtons.filter { !it.showAction && isInRail(it.target, screen) }.minOfOrNull { it.target.top }
+        }
+        return placePanel(panel, screen, scale, railTop) +
             resolveCollisions(onButtons, screen, toPixels(ROW_GAP_DP, scale))
     }
 
-    private fun placePanel(rows: List<Pair<String, String>>, screen: Box, scale: Float): List<Callout> {
+    private fun placePanel(
+        rows: List<Pair<String, String>>,
+        screen: Box,
+        scale: Float,
+        railTop: Int?,
+    ): List<Callout> {
         val edge = toPixels(EDGE_DP, scale)
         val height = toPixels(BADGE_HEIGHT_DP, scale)
         val step = height + toPixels(ROW_GAP_DP, scale)
         val lowest = (screen.bottom - edge - step * rows.size).coerceAtLeast(screen.top + edge)
-        val top = (screen.top + (screen.height * PANEL_TOP_RATIO).toInt()).coerceAtMost(lowest)
-        val left = screen.left + edge
+        val preferred = if (railTop != null) {
+            railTop - toPixels(AVATAR_CLEARANCE_DP, scale) - step * rows.size
+        } else {
+            screen.top + (screen.height * PANEL_TOP_RATIO).toInt()
+        }
+        // 右栏上方放不下（横屏等矮屏幕）时退回左侧，避免盖住按钮
+        val onRight = preferred >= screen.top + edge
+        val top = (if (onRight) preferred else screen.top + (screen.height * PANEL_TOP_RATIO).toInt())
+            .coerceAtMost(lowest)
         return rows.mapIndexed { index, (keys, action) ->
             val width = badgeWidth(keys, action, scale).coerceAtMost((screen.width - edge * 2).coerceAtLeast(1))
+            val left = if (onRight) screen.right - edge - width else screen.left + edge
             val rowTop = top + step * index
             val box = Box(left, rowTop, left + width, rowTop + height)
             Callout(keys = keys, action = action, target = box, badge = box)
         }
     }
+
+    /** 右栏图标：压在图标右上角。其余按钮：贴在按钮上方，不遮住按钮文字。 */
+    internal fun placeKeyBadge(target: Box, keys: String, screen: Box, densityScale: Float): Box {
+        val height = toPixels(KEY_BADGE_HEIGHT_DP, densityScale)
+        val textWidth = keys.sumOf { if (it.code < 0x80) 0.68 else 1.0 } * KEY_TEXT_SIZE_DP
+        val width = maxOf(
+            ((KEY_BADGE_PADDING_DP * 2 + textWidth) * safeScale(densityScale)).roundToInt(),
+            height,
+        )
+        if (!isInRail(target, screen)) return placeBadge(target, width, height, screen, densityScale)
+        val edge = toPixels(KEY_EDGE_DP, densityScale)
+        val left = (target.centerX + toPixels(ICON_CORNER_DP, densityScale))
+            .coerceAtMost(screen.right - edge - width)
+        val top = (target.top - toPixels(KEY_RAISE_DP, densityScale)).coerceIn(
+            screen.top + edge,
+            (screen.bottom - edge - height).coerceAtLeast(screen.top + edge),
+        )
+        return Box(left, top, left + width, top + height)
+    }
+
+    private fun isInRail(target: Box, screen: Box): Boolean =
+        target.centerX >= screen.left + (screen.width * RAIL_LEFT_RATIO).toInt()
 
     /** 估算文字宽度：汉字和箭头按 1 个字宽，字母数字按 0.62。绘制时会按实测宽度收紧。 */
     fun badgeWidth(keys: String, action: String, densityScale: Float = 1f): Int {
@@ -237,15 +298,13 @@ object ControllerGuide {
             ?: KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_")
     }
 
-    /** 右侧按钮栏的标贴在按钮左边，其余按钮贴在上方。 */
-    internal fun placeBadge(target: Box, width: Int, screen: Box, densityScale: Float): Box {
+    /** 靠右的控制点标在左边，其余贴在上方。 */
+    internal fun placeBadge(target: Box, width: Int, height: Int, screen: Box, densityScale: Float): Box {
         val gap = toPixels(BUTTON_GAP_DP, densityScale)
         val edge = toPixels(EDGE_DP, densityScale)
-        val height = toPixels(BADGE_HEIGHT_DP, densityScale)
-        val railLeft = screen.left + (screen.width * 0.70f).toInt()
         val left: Int
         var top: Int
-        if (target.centerX >= railLeft) {
+        if (isInRail(target, screen)) {
             left = target.left - gap - width
             top = target.centerY - height / 2
         } else {
@@ -299,5 +358,7 @@ object ControllerGuide {
         GamepadCommand.NAV_LEFT, GamepadCommand.NAV_RIGHT,
     )
     private val FAST_COMMANDS = setOf(GamepadCommand.FAST_SCROLL_UP, GamepadCommand.FAST_SCROLL_DOWN)
+    /** 图标很小，长按键名要缩短才不会盖住图标 */
+    private val SHORT_KEYS = mapOf("Select" to "SEL", "Start" to "STA", "Share" to "SHR")
     private val ARROWS = setOf("↑", "↓", "←", "→")
 }

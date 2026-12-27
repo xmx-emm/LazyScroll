@@ -30,7 +30,7 @@ class ControllerGuideTest {
     )
 
     @Test
-    fun `rail like badge sits to the left of the button`() {
+    fun `rail like badge sits on the top right corner of the icon`() {
         val like = ControllerGuide.Box(980, 720, 1060, 820)
         val callouts = ControllerGuide.place(
             mode = ControllerLegend.Mode.VIDEO,
@@ -40,12 +40,13 @@ class ControllerGuideTest {
         )
         val badge = callouts.single { it.action == "点赞" }
         assertEquals("X", badge.keys)
-        assertTrue(badge.badge.right <= like.left)
-        assertTrue(badge.badge.centerY in (like.top - 20)..(like.bottom + 20))
+        assertTrue(badge.badge.left > like.centerX)
+        assertTrue(badge.badge.right <= screen.right)
+        assertTrue(badge.badge.top <= like.top && badge.badge.bottom < like.centerY)
     }
 
     @Test
-    fun `icon buttons show only the key and general actions form a compact left column`() {
+    fun `icon buttons show only the key and general actions form a compact column above the rail`() {
         val like = ControllerGuide.Box(980, 720, 1060, 820)
         val density = 3f
         val callouts = ControllerGuide.place(
@@ -58,9 +59,32 @@ class ControllerGuideTest {
         assertFalse(callouts.single { it.action == "点赞" }.showAction)
         val panel = callouts.filter { it.showAction }
         assertEquals(listOf("↑↓" to "切视频", "A" to "暂停", "B" to "返回"), panel.map { it.keys to it.action })
-        // 列表不能伸到画面中部，也不能互相重叠
-        panel.forEach { assertTrue(it.badge.right < screen.width * 0.3f) }
+        // 列表靠右放在按钮和头像上方，不能伸到画面中部，也不能互相重叠
+        panel.forEach {
+            assertTrue(it.badge.left > screen.width * 0.7f)
+            assertTrue(it.badge.bottom < like.top - 60 * density)
+        }
         panel.zipWithNext { a, b -> assertTrue(a.badge.bottom < b.badge.top) }
+    }
+
+    @Test
+    fun `column falls back to the left when there is no room above the rail`() {
+        val landscape = ControllerGuide.Box(0, 0, 1920, 1080)
+        val like = ControllerGuide.Box(1780, 200, 1880, 300)
+        val panel = ControllerGuide.place(
+            ControllerLegend.Mode.VIDEO, defaults, landscape, mapOf(GamepadCommand.LIKE to like), densityScale = 3f,
+        ).filter { it.showAction }
+        assertEquals(3, panel.size)
+        panel.forEach { assertTrue(it.badge.right < landscape.width * 0.3f) }
+    }
+
+    @Test
+    fun `long key names are shortened on icons`() {
+        val share = ControllerGuide.Box(980, 1200, 1060, 1300)
+        val badge = ControllerGuide.place(
+            ControllerLegend.Mode.VIDEO, defaults, screen, mapOf(GamepadCommand.SHARE to share),
+        ).single { it.action == "分享" }
+        assertEquals("SEL", badge.keys)
     }
 
     @Test

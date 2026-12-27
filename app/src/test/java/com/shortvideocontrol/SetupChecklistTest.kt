@@ -57,6 +57,14 @@ class SetupChecklistTest {
     }
 
     @Test
+    fun finishedStepsAreHiddenUntilExpanded() {
+        val summary = SetupChecklist.evaluate(state(gamepad = false, overlay = true, battery = false))
+        assertEquals(listOf(Step.GAMEPAD, Step.BATTERY), summary.visibleItems(expanded = false).map { it.step })
+        assertEquals(summary.items, summary.visibleItems(expanded = true))
+        assertTrue(SetupChecklist.evaluate(state()).visibleItems(expanded = false).isEmpty())
+    }
+
+    @Test
     fun everythingDoneHasNoNextStep() {
         val summary = SetupChecklist.evaluate(state(overlay = true, notification = true))
         assertTrue(summary.allDone)
