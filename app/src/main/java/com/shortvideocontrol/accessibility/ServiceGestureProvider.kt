@@ -12,12 +12,15 @@ import com.shortvideocontrol.accessibility.executor.GestureProvider
 /**
  * 基于无障碍服务 dispatchGesture 的手势实现
  */
-class ServiceGestureProvider(private val service: AccessibilityService) : GestureProvider {
+class ServiceGestureProvider(
+    private val service: AccessibilityService,
+    private val contentRoot: () -> AccessibilityNodeInfo?,
+) : GestureProvider {
 
     private val handler = Handler(Looper.getMainLooper())
 
     override val root: AccessibilityNodeInfo?
-        get() = service.rootInActiveWindow
+        get() = contentRoot()
 
     override val screenWidth: Int
         get() = com.shortvideocontrol.util.ScreenMetrics.realBounds(service).width()

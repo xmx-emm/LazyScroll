@@ -20,6 +20,8 @@ class GridModeHandler : ModeHandler {
 
     fun selectionBounds(): Rect? = navigator.selectionBounds()
 
+    fun onContentMoved(ctx: ControlContext) = navigator.onContentMoved(ctx)
+
     override fun handle(command: GamepadCommand, page: PageContext, ctx: ControlContext): Boolean {
         return when (command) {
             GamepadCommand.NAV_UP -> navigator.move(GridNavigator.Direction.UP, ctx)

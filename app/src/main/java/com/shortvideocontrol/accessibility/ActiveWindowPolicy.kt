@@ -61,8 +61,32 @@ internal object ActiveWindowPolicy {
      * window. This includes OEM resolver packages that are only identifiable
      * from their accessibility tree.
      */
-    fun requiresFreshPageForInput(rootPackage: String): Boolean =
-        rootPackage.trim().isNotEmpty() && !VideoApp.isControlPackage(rootPackage)
+    fun requiresFreshPageForInput(rootPackage: String, ownPackage: String = ""): Boolean =
+        rootPackage.trim().isNotEmpty() && !VideoApp.isControlPackage(rootPackage) &&
+                !isOwnWindow(rootPackage, ownPackage)
+
+    /**
+     * Android 14 以下的摇杆兼容悬浮窗会持有焦点，此时"活动窗口"是本应用的空窗口。
+     * 返回应改为读取的宿主包名；活动窗口不是自己的、或没有记住的视频 App 时返回 null。
+     */
+    fun hostBehindOwnWindow(rootPackage: String, ownPackage: String, lastVideoPackage: String): String? =
+        lastVideoPackage.takeIf {
+            isOwnWindow(rootPackage, ownPackage) && VideoApp.isControlPackage(it)
+        }
+
+    /**
+     * 悬浮控件（MIUI 笔记侧边条、手机管家边栏等）也会发窗口事件，但类名是普通 View，
+     * 不代表前台应用变了。只在视频 App 正处于前台时使用，真正的切换由 Activity 事件
+     * 或后续的窗口扫描确认。
+     */
+    fun isFloatingViewOverVideo(eventClassName: String, foregroundPackage: String): Boolean =
+        VideoApp.isControlPackage(foregroundPackage) &&
+                (eventClassName.startsWith("android.widget.") || eventClassName.startsWith("android.view."))
+
+    private fun isOwnWindow(rootPackage: String, ownPackage: String): Boolean {
+        val own = normalizePackage(ownPackage)
+        return own.isNotEmpty() && normalizePackage(rootPackage) == own
+    }
 
     private fun normalizePackage(value: String): String = value.trim()
         .substringBefore(':')

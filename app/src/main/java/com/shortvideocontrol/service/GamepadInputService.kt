@@ -1,5 +1,7 @@
 package com.shortvideocontrol.service
 
+import android.accessibilityservice.AccessibilityService
+import com.shortvideocontrol.util.GamepadScanner
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -15,7 +17,9 @@ import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import android.view.InputDevice
+import android.view.KeyEvent
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import com.shortvideocontrol.CalibrationTrampolineActivity
 import com.shortvideocontrol.MainActivity
@@ -37,15 +41,17 @@ class GamepadInputService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var windowManager: WindowManager? = null
     private var compatOverlay: View? = null
+    private var relayingBack = false
     private var axisResolver: AxisCommandResolver? = null
     private lateinit var inputManager: InputManager
     private val inputDeviceListener = object : InputManager.InputDeviceListener {
-        override fun onInputDeviceAdded(deviceId: Int) = Unit
+        override fun onInputDeviceAdded(deviceId: Int) = updateCompatOverlay()
 
-        override fun onInputDeviceChanged(deviceId: Int) = Unit
+        override fun onInputDeviceChanged(deviceId: Int) = updateCompatOverlay()
 
         override fun onInputDeviceRemoved(deviceId: Int) {
             axisResolver?.onInputDeviceRemoved(deviceId)
+            updateCompatOverlay()
         }
     }
 
@@ -132,7 +138,9 @@ class GamepadInputService : Service() {
     // ---------------- 摇杆兼容模式（Android 14 以下） ----------------
 
     private fun needsCompatOverlay(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE && Settings.canDrawOverlays(this)
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE && Settings.canDrawOverlays(this) &&
+            // 没接手柄就不抢焦点，返回手势等系统操作完全不受影响
+            GamepadScanner.getConnectedGamepads().isNotEmpty()
 
     private fun resetCompatState() {
         foregroundIsVideoApp = false
@@ -140,17 +148,21 @@ class GamepadInputService : Service() {
     }
 
     private fun updateCompatOverlay() {
-        if (!isRunning || !needsCompatOverlay()) {
-            removeCompatOverlay()
-            return
-        }
         // 软键盘弹出时让位：可聚焦的 1px 悬浮窗会抢走焦点，导致无法在评论框打字；
         // 输入法收起后 notifyImeVisible(false) 会再次走到 addCompatOverlay() 加回来
-        if (!foregroundIsVideoApp || imeVisible) {
-            removeCompatOverlay()
-            return
+        val blockedBy = when {
+            !isRunning -> "控制未开启"
+            !foregroundIsVideoApp -> "前台不是受控应用"
+            imeVisible -> "输入法可见"
+            !needsCompatOverlay() -> "无需兼容、无权限或未接手柄"
+            else -> null
         }
-        addCompatOverlay()
+        if (blockedBy == null) {
+            addCompatOverlay()
+        } else {
+            if (compatOverlay != null) Log.d(TAG, "摇杆兼容悬浮窗移除：$blockedBy")
+            removeCompatOverlay()
+        }
     }
 
     private fun addCompatOverlay() {
@@ -162,6 +174,11 @@ class GamepadInputService : Service() {
         val view = View(this).apply {
             isFocusable = true
             isFocusableInTouchMode = false
+            setOnKeyListener { _, keyCode, event ->
+                if (keyCode != KeyEvent.KEYCODE_BACK) return@setOnKeyListener false
+                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) relayBack()
+                true
+            }
             setOnGenericMotionListener { _, event ->
                 if (event.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK) {
                     if (ShortVideoAccessibilityService.instance?.isPositionEditorActive() == true) {
@@ -192,6 +209,59 @@ class GamepadInputService : Service() {
             Log.d(TAG, "摇杆兼容悬浮窗已添加")
         } catch (e: Exception) {
             Log.w(TAG, "添加兼容悬浮窗失败: ${e.message}")
+        }
+    }
+
+    /**
+     * 系统返回（手势、返回键、手柄 B）会发给持有焦点的本悬浮窗。
+     * 先让出焦点，把返回重新发给后面的视频 App，再恢复摇杆捕获。
+     */
+    private fun relayBack() {
+        val view = compatOverlay ?: return
+        if (relayingBack) return
+        val accessibility = ShortVideoAccessibilityService.instance ?: return
+        relayingBack = true
+        Log.d(TAG, "悬浮窗收到返回，转发给前台应用")
+        var sent = false
+        val send = Runnable {
+            if (sent) return@Runnable
+            sent = true
+            accessibility.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+            handler.postDelayed({
+                relayingBack = false
+                if (compatOverlay === view) {
+                    setOverlayFocusable(view, true)
+                    view.requestFocus()
+                }
+            }, BACK_RESTORE_DELAY_MS)
+        }
+        // 必须等焦点真正离开悬浮窗再发，否则返回又会发回给自己
+        val observer = object : ViewTreeObserver.OnWindowFocusChangeListener {
+            override fun onWindowFocusChanged(hasFocus: Boolean) {
+                if (hasFocus) return
+                view.viewTreeObserver.removeOnWindowFocusChangeListener(this)
+                handler.postDelayed(send, BACK_RELAY_DELAY_MS)
+            }
+        }
+        view.viewTreeObserver.addOnWindowFocusChangeListener(observer)
+        handler.postDelayed({
+            view.viewTreeObserver.removeOnWindowFocusChangeListener(observer)
+            send.run()
+        }, BACK_FOCUS_TIMEOUT_MS)
+        setOverlayFocusable(view, false)
+    }
+
+    private fun setOverlayFocusable(view: View, focusable: Boolean) {
+        val params = view.layoutParams as? WindowManager.LayoutParams ?: return
+        params.flags = if (focusable) {
+            params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+        } else {
+            params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        }
+        try {
+            windowManager?.updateViewLayout(view, params)
+        } catch (e: Exception) {
+            Log.w(TAG, "切换悬浮窗焦点失败: ${e.message}")
         }
     }
 
@@ -260,6 +330,9 @@ class GamepadInputService : Service() {
         private const val TAG = "GamepadInput"
         private const val CHANNEL_ID = "gamepad_service"
         private const val NOTIFICATION_ID = 1001
+        private const val BACK_RELAY_DELAY_MS = 40L
+        private const val BACK_FOCUS_TIMEOUT_MS = 600L
+        private const val BACK_RESTORE_DELAY_MS = 900L
 
         const val ACTION_START = "com.shortvideocontrol.START"
         const val ACTION_STOP = "com.shortvideocontrol.STOP"
@@ -279,6 +352,7 @@ class GamepadInputService : Service() {
 
         /** 由无障碍服务在前台应用变化时调用（驱动兼容悬浮窗的挂载/卸载） */
         fun notifyForegroundApp(isVideoApp: Boolean) {
+            if (foregroundIsVideoApp == isVideoApp) return
             foregroundIsVideoApp = isVideoApp
             val service = serviceReference?.get() ?: return
             service.handler.post { service.updateCompatOverlay() }

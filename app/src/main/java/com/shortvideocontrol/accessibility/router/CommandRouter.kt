@@ -66,6 +66,9 @@ class CommandRouter(private val ctx: ControlContext) {
         }
     }
 
+    /** 宿主内容可能滚动了：让双列页的选中框跟着卡片走 */
+    fun onContentMoved() = gridMode.onContentMoved(ctx)
+
     fun resetSession() {
         lastModeKey = null
         commentMode.reset()

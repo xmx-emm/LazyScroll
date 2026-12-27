@@ -97,6 +97,16 @@ class HighlightOverlayView(context: Context) : View(context) {
         postDelayed(autoHideRunnable, AUTO_HIDE_MS)
     }
 
+    /** 跟随滚动：直接移动，不做动画，也不重置自动隐藏计时 */
+    fun moveTarget(rect: Rect) {
+        if (!hasTarget || visibility != VISIBLE) return
+        moveAnimator?.cancel()
+        val inset = 2f * dp
+        currentRect.set(rect)
+        currentRect.inset(-inset, -inset)
+        invalidate()
+    }
+
     fun clearTarget() {
         removeCallbacks(autoHideRunnable)
         hasTarget = false

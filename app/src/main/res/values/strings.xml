@@ -101,7 +101,7 @@
     <string name="guide_gamepad_tip">Xbox、PlayStation、Switch Pro / JoyCon、8BitDo、北通、飞智、盖世小鸡等手柄都能用。没手柄也可以先跳过。</string>
 
     <string name="guide_a11y_title">开启无障碍服务</string>
-    <string name="guide_a11y_body">躺刷靠无障碍服务认出当前是视频页、评论区还是双列页，再替你点按钮、滑屏幕。这一步必须完成。\n\n操作：点「去开启」→ 找到「躺刷」（可能在「已下载的应用」或「更多服务」里）→ 打开开关 → 返回这里。</string>
+    <string name="guide_a11y_body">躺刷靠无障碍服务认出当前是视频页、评论区还是双列页，再替你点按钮、滑屏幕。这一步必须完成。\n\n操作：点「去开启」→ 打开「躺刷」的开关 → 返回这里。如果进入的是服务列表，先在「已下载的应用」或「更多服务」里找到「躺刷」。</string>
     <string name="guide_a11y_ok">无障碍服务已开启</string>
     <string name="guide_a11y_todo">无障碍服务未开启</string>
     <string name="guide_a11y_tip">系统会提示「可以读取屏幕内容」，这是无障碍服务的通用提示。躺刷只在抖音、B站、快手、小红书里工作，不会读取或上传你的账号和聊天内容。</string>
@@ -200,7 +200,7 @@
     <string name="help_flow_title">快速上手</string>
     <string name="help_open_guide">打开新手引导</string>
     <string name="help_flow_body">1. 连接手柄（蓝牙/USB），主界面「手柄与键位」里按任意键测试
-2. 开启无障碍服务：主界面「准备工作」→ 去开启 → 找到「躺刷」打开
+2. 开启无障碍服务：主界面「准备工作」→ 去开启 → 打开「躺刷」的开关
 3. 建议完成「后台运行保护」和通知权限；Android 14 以下想用摇杆还需悬浮窗权限
 4. 点「开始控制」，或在「快速打开」里直接点 App；页面按钮旁会贴出对应按键
 

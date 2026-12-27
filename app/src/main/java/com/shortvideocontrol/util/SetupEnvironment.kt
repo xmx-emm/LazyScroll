@@ -2,10 +2,12 @@ package com.shortvideocontrol.util
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
@@ -13,6 +15,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import com.shortvideocontrol.R
+import com.shortvideocontrol.accessibility.ShortVideoAccessibilityService
 import com.shortvideocontrol.service.GamepadInputService
 import java.util.Locale
 
@@ -68,9 +71,40 @@ object SetupEnvironment {
 
     // ---------------- 跳转 ----------------
 
+    /**
+     * 直达「躺刷」自己的无障碍开关页。该页不是公开接口：不允许外部打开的系统会抛异常，
+     * 此时依次退到系统的服务详情页、无障碍服务列表和应用详情页。
+     */
     fun openAccessibilitySettings(context: Context) {
-        safeStart(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        val component = ComponentName(context, ShortVideoAccessibilityService::class.java)
+        val opened = safeStart(context, accessibilityTogglePage(context, component), toastOnFailure = false) ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                safeStart(
+                    context,
+                    Intent(ACTION_ACCESSIBILITY_DETAILS)
+                        .putExtra(Intent.EXTRA_COMPONENT_NAME, component.flattenToString()),
+                    toastOnFailure = false,
+                )) ||
+            safeStart(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), toastOnFailure = false)
+        if (!opened) openAppDetails(context)
     }
+
+    private fun accessibilityTogglePage(context: Context, component: ComponentName): Intent =
+        Intent(Intent.ACTION_MAIN)
+            .setClassName("com.android.settings", "com.android.settings.SubSettings")
+            .putExtra(
+                ":settings:show_fragment",
+                "com.android.settings.accessibility.ToggleAccessibilityServicePreferenceFragment",
+            )
+            .putExtra(
+                ":settings:show_fragment_args",
+                Bundle().apply {
+                    putParcelable("component_name", component)
+                    putString("preference_key", component.flattenToString())
+                    putString("title", context.getString(R.string.app_name))
+                    putString("summary", context.getString(R.string.accessibility_description))
+                },
+            )
 
     fun openOverlaySettings(context: Context) {
         safeStart(
@@ -158,6 +192,9 @@ object SetupEnvironment {
             }
             false
         }
+
+    /** Android 11+ 的无障碍服务详情页，SDK 未公开该常量 */
+    private const val ACTION_ACCESSIBILITY_DETAILS = "android.settings.ACCESSIBILITY_DETAILS_SETTINGS"
 
     private const val UI_PREFS = "ui_prefs"
     private const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"

@@ -9,6 +9,7 @@ import com.shortvideocontrol.config.ActionPositionRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -128,6 +129,30 @@ class ActiveWindowPolicyTest {
         assertTrue(
             ActiveWindowPolicy.requiresFreshPageForInput("com.vendor.bilibili.release")
         )
+    }
+
+    @Test
+    fun `focused compatibility overlay is read through to the video host`() {
+        val own = "com.shortvideocontrol"
+        assertEquals("tv.danmaku.bili", ActiveWindowPolicy.hostBehindOwnWindow(own, own, "tv.danmaku.bili"))
+        // 其他应用持有焦点、没有记住视频 App、记住的不是受控 App 时都不能越过活动窗口去读
+        assertNull(ActiveWindowPolicy.hostBehindOwnWindow("com.example.game", own, "tv.danmaku.bili"))
+        assertNull(ActiveWindowPolicy.hostBehindOwnWindow("", own, "tv.danmaku.bili"))
+        assertNull(ActiveWindowPolicy.hostBehindOwnWindow(own, own, ""))
+        assertNull(ActiveWindowPolicy.hostBehindOwnWindow(own, own, "com.example.game"))
+        assertFalse(ActiveWindowPolicy.requiresFreshPageForInput(own, own))
+        assertTrue(ActiveWindowPolicy.requiresFreshPageForInput("com.example.game", own))
+    }
+
+    @Test
+    fun `floating views over a video app are not treated as leaving it`() {
+        val bili = "tv.danmaku.bili"
+        assertTrue(ActiveWindowPolicy.isFloatingViewOverVideo("android.widget.LinearLayout", bili))
+        assertTrue(ActiveWindowPolicy.isFloatingViewOverVideo("android.view.View", bili))
+        assertFalse(ActiveWindowPolicy.isFloatingViewOverVideo("com.miui.home.launcher.Launcher", bili))
+        assertFalse(ActiveWindowPolicy.isFloatingViewOverVideo("android.app.Dialog", bili))
+        assertFalse(ActiveWindowPolicy.isFloatingViewOverVideo("android.widget.FrameLayout", "com.example.game"))
+        assertFalse(ActiveWindowPolicy.isFloatingViewOverVideo("", bili))
     }
 
     @Test

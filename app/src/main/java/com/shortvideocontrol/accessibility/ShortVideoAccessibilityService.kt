@@ -61,7 +61,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
     override val positions by lazy { ActionPositionRepository(this) }
     override val overlays by lazy { OverlayController(this) }
 
-    private val gestureProvider by lazy { ServiceGestureProvider(this) }
+    private val gestureProvider by lazy { ServiceGestureProvider(this, ::contentRoot) }
     override val gestures: GestureProvider get() = gestureProvider
 
     private val router by lazy { CommandRouter(this) }
@@ -104,7 +104,11 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
     @Volatile
     private var lastVideoPkg: String = ""
 
-    private val pageRefreshRunnable = Runnable { refreshPage() }
+    private var refreshRequestedAt = 0L
+    private val pageRefreshRunnable = Runnable {
+        refreshRequestedAt = 0L
+        refreshPage()
+    }
 
     /** 最近一次页面扫描耗时；慢设备（旧机型+复杂树）上用于自适应降频 */
     @Volatile
@@ -126,24 +130,20 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         val active = rootInActiveWindow ?: return cachedPage
         var root = active
         var rootPkg = root.packageName?.toString().orEmpty()
-        // On pre-14 devices the compatibility overlay can temporarily be
-        // reported as the active accessibility window. Its tree contains no
-        // video controls, so retain the last verified page, or scan the
-        // remembered host window if the cache was cleared.
-        if (rootPkg == packageName && lastVideoPkg.isNotEmpty()) {
-            cachedPage?.takeIf {
-                it.isShortVideoApp && it.state != PageState.SHARE_PANEL
-            }?.let { cached ->
-                syncLegend(cached)
-                return cached
-            }
-            val hostRoot = hostWindowRoot(lastVideoPkg)
+        // On pre-14 devices the joystick compatibility overlay holds focus for
+        // the whole session, so it is the active accessibility window. Always
+        // scan the video host behind it; keeping the cached page here would
+        // freeze detection on whatever page was open when the overlay attached.
+        ActiveWindowPolicy.hostBehindOwnWindow(rootPkg, packageName, lastVideoPkg)?.let { host ->
+            val hostRoot = topHostRoot(host)
             if (hostRoot == null) {
+                // 视频 App 的窗口已经不在了：立即让出焦点并停止消费按键
                 overlays.hideLegend()
-                return cachedPage
+                leaveVideoHost()
+                return null
             }
             root = hostRoot
-            rootPkg = lastVideoPkg
+            rootPkg = host
         }
         val rootApp = VideoApp.fromPackage(rootPkg)
         // Some ROMs expose their resolver under a vendor-specific package
@@ -159,6 +159,11 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
             VideoApp.isControlPackage(rootPkg) -> rootPkg.also {
                 foregroundPkg = it
                 lastVideoPkg = it
+                // 启动过程中夹杂的其他窗口事件会误判"已离开"，且之后不一定再有
+                // 窗口事件来纠正，所以以实际扫描到的前台窗口为准
+                GamepadInputService.notifyForegroundApp(
+                    controlActive() && ControlPreferences.isAppControlEnabled(this, rootApp)
+                )
             }
             systemWindow -> lastVideoPkg.ifEmpty {
                 foregroundPkg.takeIf { VideoApp.isControlPackage(it) }.orEmpty()
@@ -266,6 +271,16 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         return active
     }
 
+    /** 仅当 [hostPackage] 是最上层的应用窗口时返回它；切到桌面或其他应用后立即失效 */
+    private fun topHostRoot(hostPackage: String): AccessibilityNodeInfo? = try {
+        windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            .maxByOrNull { it.layer }
+            ?.root
+            ?.takeIf { it.packageName?.toString() == hostPackage }
+    } catch (_: Exception) {
+        null
+    }
+
     private fun hostWindowRoot(hostPackage: String): AccessibilityNodeInfo? {
         return try {
             windows.firstNotNullOfOrNull { window ->
@@ -275,6 +290,37 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         } catch (_: Exception) {
             null
         }
+    }
+
+    private fun leaveVideoHost() {
+        Log.d(TAG, "找不到 $lastVideoPkg 的窗口，按已离开处理")
+        foregroundPkg = ""
+        lastVideoPkg = ""
+        cachedPage = null
+        cachedAt = 0L
+        overlays.clearHighlight()
+        GamepadInputService.notifyForegroundApp(false)
+    }
+
+    /** 当前应读取的内容窗口：焦点在本应用的兼容悬浮窗上时，取它后面的视频 App */
+    private fun contentRoot(): AccessibilityNodeInfo? {
+        val active = rootInActiveWindow ?: return null
+        val host = ActiveWindowPolicy.hostBehindOwnWindow(
+            active.packageName?.toString().orEmpty(), packageName, lastVideoPkg,
+        ) ?: return active
+        return topHostRoot(host)
+    }
+
+    /**
+     * 内容变化事件会连续到来（滚动、自动播放）。每次都重新计时会让扫描一直排不上，
+     * 因此从第一次请求起最多等 [MAX_REFRESH_WAIT_MS]。
+     */
+    private fun schedulePageRefreshBounded(delayMs: Long) {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (refreshRequestedAt == 0L) refreshRequestedAt = now
+        val remaining = refreshRequestedAt + maxOf(MAX_REFRESH_WAIT_MS, delayMs) - now
+        handler.removeCallbacks(pageRefreshRunnable)
+        handler.postDelayed(pageRefreshRunnable, minOf(delayMs, remaining).coerceAtLeast(0L))
     }
 
     private fun schedulePageRefresh(delayMs: Long) {
@@ -377,6 +423,13 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
                     schedulePageRefresh(100L)
                     return
                 }
+                if (!VideoApp.isControlPackage(pkg) && ActiveWindowPolicy.isFloatingViewOverVideo(
+                        event.className?.toString().orEmpty(), foregroundPkg,
+                    )
+                ) {
+                    schedulePageRefresh(150L)
+                    return
+                }
                 if (pkg != foregroundPkg) {
                     // The editor is tied to the host page captured when it
                     // opened; never carry it over a resolver, lock screen, or
@@ -390,6 +443,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
                     return
                 }
                 if (pkg != foregroundPkg) {
+                    Log.d(TAG, "窗口切换：$foregroundPkg → $pkg (${event.className})")
                     // A held stick or delayed long-press belongs to the old
                     // foreground session and must not cross an app boundary.
                     resetInputSession()
@@ -422,8 +476,15 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
                 if (isTransientSystemWindow(pkg)) {
                     schedulePageRefresh(120L)
                 } else if (pkg == foregroundPkg && VideoApp.isControlPackage(pkg)) {
+                    // 有的列表（B站首页）滚动时只发内容变化、不发滚动事件
+                    router.onContentMoved()
                     // 慢设备退避：内容持续变化（视频动画）时不要让扫描占满主线程
-                    schedulePageRefresh(maxOf(300L, lastDetectCostMs * 2))
+                    schedulePageRefreshBounded(maxOf(300L, lastDetectCostMs * 2))
+                }
+            }
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
+                if (controlActive() && event.packageName?.toString() == foregroundPkg) {
+                    router.onContentMoved()
                 }
             }
             else -> Unit
@@ -557,7 +618,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         // 前台不是支持的短视频 App → 放行（不影响游戏等其他应用）
         val rootPkg = rootInActiveWindow?.packageName?.toString().orEmpty()
         val page = currentPage(
-            forceRefresh = ActiveWindowPolicy.requiresFreshPageForInput(rootPkg)
+            forceRefresh = ActiveWindowPolicy.requiresFreshPageForInput(rootPkg, packageName)
         )
         if (page == null || !page.isShortVideoApp || !pageBelongsToActiveWindow(page, rootPkg)) return false
         // 每 App 独立开关：关闭的 App 内手柄按键全部放行
@@ -661,7 +722,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         }
         val rootPkg = rootInActiveWindow?.packageName?.toString().orEmpty()
         val page = currentPage(
-            forceRefresh = ActiveWindowPolicy.requiresFreshPageForInput(rootPkg)
+            forceRefresh = ActiveWindowPolicy.requiresFreshPageForInput(rootPkg, packageName)
         )
         if (page == null || !pageBelongsToActiveWindow(page, rootPkg)) {
             Log.d(TAG, "[Cmd] $command 被忽略：无法获取页面")
@@ -726,7 +787,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         }
         val rootPkg = rootInActiveWindow?.packageName?.toString().orEmpty()
         val page = currentPage(
-            forceRefresh = ActiveWindowPolicy.requiresFreshPageForInput(rootPkg)
+            forceRefresh = ActiveWindowPolicy.requiresFreshPageForInput(rootPkg, packageName)
         )
         if (page == null || !pageBelongsToActiveWindow(page, rootPkg)) {
             axisResolver.reset()
@@ -761,7 +822,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         }
         val rootPkg = rootInActiveWindow?.packageName?.toString().orEmpty()
         val page = currentPage(
-            forceRefresh = ActiveWindowPolicy.requiresFreshPageForInput(rootPkg)
+            forceRefresh = ActiveWindowPolicy.requiresFreshPageForInput(rootPkg, packageName)
         )
         if (page == null || !pageBelongsToActiveWindow(page, rootPkg)) {
             axisResolver.reset()
@@ -916,7 +977,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
 
     private fun debugSnapshot(): Pair<String, List<DebugBoundsView.LabeledRect>> {
         val page = currentPage() ?: return "" to emptyList()
-        val root = rootInActiveWindow ?: return page.fullLabel to emptyList()
+        val root = contentRoot() ?: return page.fullLabel to emptyList()
         val items = mutableListOf<DebugBoundsView.LabeledRect>()
 
         val rail = RailScanner.scan(root, screen)
@@ -944,7 +1005,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
      */
     fun dumpPageForDebug() {
         if (!controlActive()) return
-        val root = rootInActiveWindow ?: run {
+        val root = contentRoot() ?: run {
             Log.w(TAG, "[PageDump] rootInActiveWindow 为空")
             return
         }
@@ -1044,6 +1105,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
 
     companion object {
         private const val TAG = "ShortVideoA11y"
+        private const val MAX_REFRESH_WAIT_MS = 600L
         private const val PAGE_CACHE_MS = 350L
         private const val MAX_PAGE_CACHE_MS = 3000L
         private const val DUMP_MAX_CHARS = 1_000_000

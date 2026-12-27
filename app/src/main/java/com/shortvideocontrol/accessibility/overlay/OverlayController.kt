@@ -52,6 +52,12 @@ class OverlayController(private val service: AccessibilityService) {
         }
     }
 
+    /** 选中框随滚动移动；框已自动淡出时不会重新显示 */
+    fun moveHighlight(rect: Rect) {
+        val target = Rect(rect)
+        handler.post { highlightView?.moveTarget(target) }
+    }
+
     fun clearHighlight() {
         handler.post { highlightView?.clearTarget() }
     }

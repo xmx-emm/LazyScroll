@@ -1,6 +1,6 @@
 {
-  "versionCode": 5,
-  "versionName": "2.0.1",
-  "url": "https://github.com/xmx-emm/LazyScroll/releases/download/v2.0.1/LazyScroll-v2.0.1.apk",
-  "notes": "· 新增自动检查更新，每天最多一次，可在「帮助」页关闭\n· 可选从 GitHub 或 Gitee 下载"
+  "versionCode": 6,
+  "versionName": "2.0.2",
+  "url": "https://github.com/xmx-emm/LazyScroll/releases/download/v2.0.2/LazyScroll-v2.0.2.apk",
+  "notes": "· 修复部分手机上 B站 双列页选不中、打不开视频，竖屏上下键失灵\n· 修复控制开启时返回手势失灵\n· 「去开启」直达无障碍开关页\n· 滚动时选中框实时跟随"
 }
