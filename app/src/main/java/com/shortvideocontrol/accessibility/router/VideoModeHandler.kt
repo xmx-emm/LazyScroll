@@ -117,7 +117,11 @@ class VideoModeHandler : ModeHandler {
                 }
             }
         }
-        ctx.showFeedback("未找到「$feedbackText」按钮，可在通知栏进入位置校准", isError = true)
+        ctx.showFeedback(
+            if (command == GamepadCommand.FOLLOW) "没有关注按钮，可能已关注"
+            else "未找到「$feedbackText」按钮，可在通知栏进入位置校准",
+            isError = true,
+        )
         // The command is supported and consumed; returning false would let
         // CommandRouter overwrite this specific error with "页面不支持".
         return true

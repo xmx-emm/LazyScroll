@@ -10,7 +10,8 @@ import java.util.IdentityHashMap
  */
 object NodeUtils {
 
-    const val MAX_DEPTH = 28
+    /** 抖音视频页的关注按钮在第 30 层，留出余量 */
+    const val MAX_DEPTH = 36
 
     /** 节点信息快照（遍历时采集，避免多次跨进程调用） */
     data class NodeSnapshot(

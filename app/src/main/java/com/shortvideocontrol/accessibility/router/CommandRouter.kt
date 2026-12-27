@@ -62,6 +62,7 @@ class CommandRouter(private val ctx: ControlContext) {
             if (page.isShortVideoApp && page.layout != PageLayout.UNKNOWN) {
                 ctx.overlays.showMode("${page.app.displayName} · ${handlerFor(page).modeName}")
             }
+            if (handlerFor(page) === gridMode) gridMode.onEntered(page, ctx)
         }
     }
 
@@ -76,6 +77,9 @@ class CommandRouter(private val ctx: ControlContext) {
         shareMode.reset()
         gridMode.reset()
     }
+
+    /** 上次打开的卡片在切换 App 后仍然有效，只在重新开启控制时清除 */
+    fun forgetOpened() = gridMode.forgetOpened()
 
     companion object {
         private const val TAG = "CommandRouter"

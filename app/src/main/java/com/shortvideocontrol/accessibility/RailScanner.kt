@@ -28,7 +28,28 @@ object RailScanner {
     private val commentKeywords = listOf("评论", "comment", "聊聊", "弹幕")
     private val collectKeywords = listOf("收藏", "collect", "bookmark")
     private val shareKeywords = listOf("分享", "转发", "share")
-    private val followKeywords = listOf("关注", "follow")
+
+    /**
+     * 只认明确的「未关注」文案。已关注、互相关注等状态点下去会取消关注或弹出菜单，
+     * 「你的关注」这类说明文字也不是按钮，都必须排除。
+     */
+    internal fun isFollowLabel(label: String): Boolean {
+        val value = label.replace(FOLLOW_NOISE, "").lowercase()
+        return value == "关注" || value == "回关" || value == "follow" || value.startsWith("关注@")
+    }
+
+    private fun isFollowButton(snap: NodeSnapshot): Boolean =
+        isFollowLabel(snap.text) ||
+            (isFollowLabel(snap.desc) && !isEmptiedButton(snap.className, snap.text, snap.node.childCount))
+
+    /**
+     * 抖音关注后按钮仍在原处、描述仍是「关注」，只是里面的「+」图标没了。
+     * 这时再点可能取消关注，按没有关注按钮处理。
+     */
+    internal fun isEmptiedButton(className: String, text: String, childCount: Int): Boolean =
+        className == "android.widget.Button" && text.isEmpty() && childCount == 0
+
+    private val FOLLOW_NOISE = Regex("[\\s+＋]|[，,]?\\s*按钮$")
 
     /** B站竖屏视频的翻页容器，右栏按钮都在它里面 */
     private const val STORY_PAGER_ID = "story_view_pager"
@@ -98,12 +119,10 @@ object RailScanner {
                     comment == null && NodeUtils.matchesAny(snap, commentKeywords) -> comment = snap
                     collect == null && NodeUtils.matchesAny(snap, collectKeywords) -> collect = snap
                     share == null && NodeUtils.matchesAny(snap, shareKeywords) -> share = snap
-                    NodeUtils.matchesAny(snap, followKeywords) &&
-                            !snap.desc.contains("已关注") && !snap.text.contains("已关注") ->
+                    isFollowButton(snap) ->
                         followCandidates.add(snap)
                 }
-            } else if (NodeUtils.matchesAny(snap, followKeywords) &&
-                !snap.desc.contains("已关注") && !snap.text.contains("已关注") &&
+            } else if (isFollowButton(snap) &&
                 b.width() < screen.width() * 0.3f && b.height() < screen.height() * 0.1f
             ) {
                 // 关注按钮可能在头像下方或标题旁

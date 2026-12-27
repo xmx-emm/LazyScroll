@@ -170,6 +170,9 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         /** 悬浮窗后面已经不是视频 App */
         data object HostGone : ScanResult()
 
+        /** 暂时查不到最上层是谁：App 切换界面的瞬间窗口会短暂缺席，不能当成离开 */
+        data object HostUnknown : ScanResult()
+
         class Page(
             val page: PageContext,
             /** 活动窗口就是受控 App 时为其包名 */
@@ -239,7 +242,9 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         // scan the video host behind it; keeping the cached page here would
         // freeze detection on whatever page was open when the overlay attached.
         ActiveWindowPolicy.hostBehindOwnWindow(rootPkg, packageName, input.lastVideoPkg)?.let { host ->
-            root = topHostRoot(host) ?: return ScanResult.HostGone
+            val top = topApplicationRoot() ?: return ScanResult.HostUnknown
+            if (top.packageName?.toString() != host) return ScanResult.HostGone
+            root = top
             rootPkg = host
         }
         val rootApp = VideoApp.fromPackage(rootPkg)
@@ -253,6 +258,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         }
         val systemWindow = isTransientSystemWindow(rootPkg) || contentSharePanel
         val controlledPkg = rootPkg.takeIf { VideoApp.isControlPackage(it) }
+        if (controlledPkg != null) hostWindowId = root.windowId
         val pkg = when {
             controlledPkg != null -> controlledPkg
             systemWindow -> input.lastVideoPkg.ifEmpty {
@@ -299,7 +305,13 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
                 leaveVideoHost()
                 return null
             }
+            ScanResult.HostUnknown -> {
+                if (++hostMisses >= MAX_HOST_MISSES) return applyScan(ScanResult.HostGone)
+                schedulePageRefresh(HOST_RETRY_MS)
+                return cachedPage
+            }
             is ScanResult.Page -> {
+                hostMisses = 0
                 val page = result.page
                 result.controlledPkg?.let {
                     foregroundPkg = it
@@ -363,17 +375,37 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
     }
 
     /** 仅当 [hostPackage] 是最上层的应用窗口时返回它；切到桌面或其他应用后立即失效 */
-    private fun topHostRoot(hostPackage: String): AccessibilityNodeInfo? = try {
+    private fun topHostRoot(hostPackage: String): AccessibilityNodeInfo? =
+        topApplicationRoot()?.takeIf { it.packageName?.toString() == hostPackage }
+
+    private fun topApplicationRoot(): AccessibilityNodeInfo? = try {
         windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
             .maxByOrNull { it.layer }
             ?.root
-            ?.takeIf { it.packageName?.toString() == hostPackage }
     } catch (_: Exception) {
         null
     }
 
+    /** 最近一次扫描到的视频 App 窗口编号 */
+    @Volatile
+    private var hostWindowId = -1
+
+    /** 只比对窗口编号，不等宿主应答；查不到最上层窗口时按没有换处理，由扫描继续确认 */
+    private fun isHostWindowCovered(): Boolean {
+        val top = try {
+            windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.maxByOrNull { it.layer }
+        } catch (_: Exception) {
+            null
+        }
+        return top != null && hostWindowId >= 0 && top.id != hostWindowId
+    }
+
+    /** 连续多少次查不到最上层窗口 */
+    private var hostMisses = 0
+
     private fun leaveVideoHost() {
         Log.d(TAG, "找不到 $lastVideoPkg 的窗口，按已离开处理")
+        hostMisses = 0
         scanEpoch++
         foregroundPkg = ""
         lastVideoPkg = ""
@@ -586,8 +618,9 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         handler.postDelayed({
             if (awaitedWindowId == windowId) awaitedWindowId = -1
             if (controlActive() && epoch == scanEpoch && pkg != foregroundPkg) {
-                // 仍然查不到说明只是一闪而过；真的换了 App 时，扫描会发现视频窗口已不在最上层
-                if (isApplicationWindow(windowId) == true) onForegroundAppChanged(pkg, className)
+                // 仍然查不到时看最上层窗口还是不是视频 App：是则只是一闪而过的浮层
+                val switched = isApplicationWindow(windowId) ?: isHostWindowCovered()
+                if (switched) onForegroundAppChanged(pkg, className)
                 schedulePageRefresh(100L)
             }
         }, WINDOW_TYPE_WAIT_MS)
@@ -1044,6 +1077,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
 
     fun onControlStarted() {
         controlPaused = false
+        router.forgetOpened()
         resetInputSession()
         // Re-evaluate the active window for each control session. This avoids
         // carrying a video host across a disabled period while a resolver or
@@ -1135,15 +1169,29 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
      */
     fun dumpPageForDebug() {
         if (!controlActive()) return
+        // 复杂页面要读好几秒，放在主线程会弹出"没有响应"
+        val input = scanInput()
+        scanHandler.post {
+            val saved = try {
+                dumpPage(input)
+            } catch (e: Exception) {
+                Log.w(TAG, "[PageDump] 采集失败: ${e.message}")
+                false
+            }
+            if (saved) handler.post { overlays.showFeedback("页面结构已保存，可在设置页导出诊断包") }
+        }
+    }
+
+    private fun dumpPage(input: ScanInput): Boolean {
         val root = contentRoot() ?: run {
             Log.w(TAG, "[PageDump] rootInActiveWindow 为空")
-            return
+            return false
         }
         val pkg = root.packageName?.toString().orEmpty()
-        val page = currentPage(forceRefresh = true)
+        val page = (scan(input) as? ScanResult.Page)?.page
         if (page == null || !pageBelongsToActiveWindow(page, pkg)) {
             Log.d(TAG, "[PageDump] 已取消：当前窗口不属于活动视频会话")
-            return
+            return false
         }
         val sink = StringBuilder()
         sink.append("[PageDump] ========== ${page.app.displayName} | ${page.fullLabel} | $pkg ==========\n")
@@ -1154,7 +1202,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         sink.lineSequence().forEach { if (it.isNotEmpty()) Log.i(TAG, it) }
         // 同步保存到诊断文件，供设置页「导出诊断包」分享给开发者
         saveDiagnosticsDump(sink.toString())
-        overlays.showFeedback("页面结构已保存，可在设置页导出诊断包")
+        return true
     }
 
     private fun dumpNodeRecursive(node: AccessibilityNodeInfo, depth: Int, sink: StringBuilder) {
@@ -1237,6 +1285,8 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         private const val TAG = "ShortVideoA11y"
         private const val MAX_REFRESH_WAIT_MS = 600L
         private const val WINDOW_TYPE_WAIT_MS = 120L
+        private const val MAX_HOST_MISSES = 6
+        private const val HOST_RETRY_MS = 150L
         private const val PENDING_COMMAND_MAX_MS = 3000L
         private const val MAX_PENDING_COMMANDS = 3
         private const val PAGE_CACHE_MS = 350L

@@ -17,6 +17,11 @@ class GridModeHandler : ModeHandler {
 
     override fun reset() = navigator.reset()
 
+    /** 进入双列页：如果是从刚才打开的视频返回，选中框回到那张卡片 */
+    fun onEntered(page: PageContext, ctx: ControlContext) = navigator.restoreOpened(page.modeKey, ctx)
+
+    fun forgetOpened() = navigator.forgetOpened()
+
     fun isScrolling(): Boolean = navigator.isScrolling()
 
     fun onContentMoved(ctx: ControlContext) = navigator.onContentMoved(ctx)
@@ -27,12 +32,13 @@ class GridModeHandler : ModeHandler {
             GamepadCommand.NAV_DOWN -> navigator.move(GridNavigator.Direction.DOWN, ctx)
             GamepadCommand.NAV_LEFT -> navigator.move(GridNavigator.Direction.LEFT, ctx)
             GamepadCommand.NAV_RIGHT -> navigator.move(GridNavigator.Direction.RIGHT, ctx)
-            GamepadCommand.CONFIRM -> navigator.confirmSelected(ctx)
+            GamepadCommand.CONFIRM -> navigator.confirmSelected(page.modeKey, ctx)
             GamepadCommand.FAST_SCROLL_DOWN -> navigator.fastScroll(+1, ctx)
             GamepadCommand.FAST_SCROLL_UP -> navigator.fastScroll(-1, ctx)
             GamepadCommand.BACK -> {
                 ctx.overlays.clearHighlight()
                 navigator.reset()
+                navigator.forgetOpened()
                 ctx.gestures.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             }
             GamepadCommand.LIKE, GamepadCommand.OPEN_COMMENTS,

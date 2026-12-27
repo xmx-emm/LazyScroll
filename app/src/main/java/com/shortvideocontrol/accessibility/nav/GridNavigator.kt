@@ -36,6 +36,39 @@ class GridNavigator {
     private var busy = false
     private var sessionEpoch = 0L
 
+    /** 最近一次打开的卡片；从视频返回同一个列表时恢复选中 */
+    private class Opened(val pageKey: String, val cardKey: String, val bounds: Rect)
+
+    private var opened: Opened? = null
+
+    fun forgetOpened() {
+        opened = null
+    }
+
+    /**
+     * 立即恢复选中项，这样返回后马上按方向键也从原来的卡片出发；
+     * 选中框要等返回动画结束、核对过卡片位置后再显示。
+     */
+    fun restoreOpened(pageKey: String, ctx: ControlContext) {
+        val last = opened?.takeIf { it.pageKey == pageKey } ?: return
+        anchorKey = last.cardKey
+        anchorBounds = Rect(last.bounds)
+        val epoch = sessionEpoch
+        ctx.handler.postDelayed({ showRestored(epoch, ctx, lastTry = false) }, RESTORE_DELAY_MS)
+    }
+
+    private fun showRestored(epoch: Long, ctx: ControlContext, lastTry: Boolean) {
+        // 等待期间已经按过方向键或又换了页面
+        if (epoch != sessionEpoch || busy || anchorNode != null || anchorKey == null) return
+        val root = ctx.gestures.root
+        val cell = root?.let { NodeUtils.withTreeCache { resolveAnchor(scanCells(it, ctx.screen)) } }
+        when {
+            cell != null -> select(cell, ctx, afterScroll = true)
+            lastTry -> clearAnchor()
+            else -> ctx.handler.postDelayed({ showRestored(epoch, ctx, lastTry = true) }, RESTORE_RETRY_MS)
+        }
+    }
+
     fun reset() {
         sessionEpoch++
         clearAnchor()
@@ -212,8 +245,9 @@ class GridNavigator {
             }
         }
 
-        // 水平方向没有目标：保持原选中
-        return false
+        // 水平方向没有目标：保持原选中；框可能已自动隐去，重新亮出来让用户知道在哪
+        select(current, ctx)
+        return true
     }
 
     fun fastScroll(directionY: Int, ctx: ControlContext): Boolean {
@@ -224,10 +258,10 @@ class GridNavigator {
     }
 
     /** 打开选中卡片 */
-    fun confirmSelected(ctx: ControlContext): Boolean =
-        NodeUtils.withTreeCache { openSelection(ctx) }
+    fun confirmSelected(pageKey: String, ctx: ControlContext): Boolean =
+        NodeUtils.withTreeCache { openSelection(pageKey, ctx) }
 
-    private fun openSelection(ctx: ControlContext): Boolean {
+    private fun openSelection(pageKey: String, ctx: ControlContext): Boolean {
         if (busy) return true
         val root = ctx.gestures.root ?: return false
         val cells = scanCells(root, ctx.screen)
@@ -235,6 +269,7 @@ class GridNavigator {
             ctx.showFeedback("先用方向键选中一个视频")
             return true
         }
+        opened = Opened(pageKey, keyOf(current), Rect(current.bounds))
         if (NodeUtils.clickNode(current.node)) return true
         // 节点点击失败时按坐标轻点卡片中心
         val b = current.bounds
@@ -438,6 +473,8 @@ class GridNavigator {
         }
 
         private const val FRAME_MS = 50L
+        private const val RESTORE_DELAY_MS = 250L
+        private const val RESTORE_RETRY_MS = 600L
 
         /** 小于这个位移当作布局微调，不隐去选中框 */
         private const val MOVE_TOLERANCE_PX = 4
