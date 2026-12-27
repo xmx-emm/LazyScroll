@@ -2,6 +2,7 @@ package com.shortvideocontrol.util
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -9,7 +10,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.Process
 import android.provider.Settings
+import android.util.Log
 import android.widget.Toast
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
@@ -52,6 +55,7 @@ object SetupEnvironment {
         overlayGranted = if (needsOverlayStep) Settings.canDrawOverlays(context) else null,
         notificationGranted = if (needsNotificationPermission) notificationsEnabled(context) else null,
         batteryUnrestricted = isIgnoringBatteryOptimizations(context),
+        autostartEnabled = xiaomiAutostartEnabled(context),
     )
 
     fun summary(context: Context): SetupChecklist.Summary = SetupChecklist.evaluate(state(context))
@@ -62,6 +66,37 @@ object SetupEnvironment {
     fun isIgnoringBatteryOptimizations(context: Context): Boolean {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         return pm.isIgnoringBatteryOptimizations(context.packageName)
+    }
+
+    /**
+     * 小米/红米「自启动」开关。MIUI 把它存成私有 AppOps 项 [OP_MIUI_AUTO_START]，没有公开接口，
+     * 只能反射读取；非小米或读取失败返回 null，由界面退回纯文字提示。
+     * 省电策略「无限制」受系统权限保护，应用无法读取。
+     */
+    @SuppressLint("DiscouragedPrivateApi", "PrivateApi", "SoonBlockedPrivateApi")
+    fun xiaomiAutostartEnabled(context: Context): Boolean? {
+        if (!isXiaomiFamily) return null
+        return try {
+            val mode = AppOpsManager::class.java.getMethod(
+                "checkOpNoThrow",
+                Int::class.javaPrimitiveType,
+                Int::class.javaPrimitiveType,
+                String::class.java,
+            ).invoke(
+                context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager,
+                OP_MIUI_AUTO_START,
+                Process.myUid(),
+                context.packageName,
+            ) as Int
+            when (mode) {
+                AppOpsManager.MODE_ALLOWED -> true
+                AppOpsManager.MODE_IGNORED, AppOpsManager.MODE_ERRORED -> false
+                else -> null
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "读取自启动状态失败: ${e.cause ?: e}")
+            null
+        }
     }
 
     fun installedTargetApps(context: Context): List<Pair<String, Intent>> =
@@ -195,6 +230,11 @@ object SetupEnvironment {
 
     /** Android 11+ 的无障碍服务详情页，SDK 未公开该常量 */
     private const val ACTION_ACCESSIBILITY_DETAILS = "android.settings.ACCESSIBILITY_DETAILS_SETTINGS"
+
+    private const val TAG = "SetupEnvironment"
+
+    /** MIUI 私有 AppOps 编号：自启动 */
+    private const val OP_MIUI_AUTO_START = 10008
 
     private const val UI_PREFS = "ui_prefs"
     private const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"

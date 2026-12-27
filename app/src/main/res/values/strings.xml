@@ -30,7 +30,7 @@
     <string name="setup_gamepad_desc">蓝牙或 USB 连接，按任意键测试</string>
     <string name="setup_gamepad_done">已连接：%s</string>
     <string name="setup_a11y_title">开启无障碍服务</string>
-    <string name="setup_a11y_desc">在系统设置里找到「躺刷」并打开。只在抖音/B站/快手/小红书内工作</string>
+    <string name="setup_a11y_desc">点「去开启」后打开「躺刷」的开关。只在抖音/B站/快手/小红书内工作</string>
     <string name="setup_overlay_title">悬浮窗权限</string>
     <string name="setup_overlay_desc">本机系统需要它才能用摇杆；只用十字键和按键可跳过</string>
     <string name="setup_notification_title">通知权限</string>
@@ -39,6 +39,7 @@
     <string name="setup_battery_desc">允许忽略电池优化，防止锁屏或切应用后手柄失灵</string>
     <string name="setup_miui_title">小米/红米额外设置</string>
     <string name="setup_miui_desc">应用信息里开启「自启动」，电池策略改为「无限制」</string>
+    <string name="setup_miui_done">自启动已开启。省电策略系统不允许读取，请自行确认是「无限制」</string>
     <string name="btn_go_enable">去开启</string>
     <string name="btn_go_allow">去允许</string>
     <string name="btn_go_settings">去设置</string>

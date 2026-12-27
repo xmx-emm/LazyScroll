@@ -48,6 +48,15 @@ class SetupChecklistTest {
     }
 
     @Test
+    fun autostartIsListedOnlyWhenItsStateIsReadable() {
+        assertFalse(SetupChecklist.evaluate(state()).items.any { it.step == Step.AUTOSTART })
+        val off = SetupChecklist.evaluate(state().copy(autostartEnabled = false))
+        assertEquals(Step.AUTOSTART, off.next)
+        assertTrue(off.canStartControl)
+        assertTrue(SetupChecklist.evaluate(state().copy(autostartEnabled = true)).allDone)
+    }
+
+    @Test
     fun everythingDoneHasNoNextStep() {
         val summary = SetupChecklist.evaluate(state(overlay = true, notification = true))
         assertTrue(summary.allDone)

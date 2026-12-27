@@ -13,6 +13,7 @@ object SetupChecklist {
         OVERLAY,
         NOTIFICATION,
         BATTERY,
+        AUTOSTART,
     }
 
     data class State(
@@ -23,6 +24,8 @@ object SetupChecklist {
         /** null = 本机不需要单独授权（Android 13 以下） */
         val notificationGranted: Boolean?,
         val batteryUnrestricted: Boolean,
+        /** 小米/红米「自启动」；null = 其他品牌，或系统不允许读取 */
+        val autostartEnabled: Boolean? = null,
     )
 
     data class Item(val step: Step, val done: Boolean, val required: Boolean)
@@ -46,6 +49,7 @@ object SetupChecklist {
             state.overlayGranted?.let { add(Item(Step.OVERLAY, it, required = false)) }
             state.notificationGranted?.let { add(Item(Step.NOTIFICATION, it, required = false)) }
             add(Item(Step.BATTERY, state.batteryUnrestricted, required = false))
+            state.autostartEnabled?.let { add(Item(Step.AUTOSTART, it, required = false)) }
         }
         val next = items.firstOrNull { it.required && !it.done }?.step
             ?: items.firstOrNull { !it.done }?.step

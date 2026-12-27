@@ -548,6 +548,12 @@ class MainActivity : AppCompatActivity() {
                     Triple(R.string.setup_notification_title, getString(R.string.setup_notification_desc), R.string.btn_go_enable)
                 SetupChecklist.Step.BATTERY ->
                     Triple(R.string.setup_battery_title, getString(R.string.setup_battery_desc), R.string.btn_go_allow)
+                SetupChecklist.Step.AUTOSTART ->
+                    Triple(
+                        R.string.setup_miui_title,
+                        getString(if (item.done) R.string.setup_miui_done else R.string.setup_miui_desc),
+                        R.string.btn_go_settings,
+                    )
             }
             val level = getString(
                 when {
@@ -560,7 +566,7 @@ class MainActivity : AppCompatActivity() {
                 onSetupAction(item.step)
             }
         }
-        if (SetupEnvironment.isXiaomiFamily) {
+        if (SetupEnvironment.isXiaomiFamily && summary.items.none { it.step == SetupChecklist.Step.AUTOSTART }) {
             val row = ItemSetupStepBinding.inflate(layoutInflater, binding.setupList, true)
             bindSetupRow(
                 row,
@@ -572,7 +578,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** done = null 表示无法自动检测的提示项（如 MIUI 自启动）。 */
+    /** done = null 表示无法自动检测的提示项（如读不到自启动状态的小米系统）。 */
     private fun bindSetupRow(
         row: ItemSetupStepBinding,
         title: String,
@@ -621,6 +627,7 @@ class MainActivity : AppCompatActivity() {
             SetupChecklist.Step.OVERLAY -> SetupEnvironment.openOverlaySettings(this)
             SetupChecklist.Step.NOTIFICATION -> SetupEnvironment.requestNotifications(this)
             SetupChecklist.Step.BATTERY -> SetupEnvironment.openBatteryWhitelist(this)
+            SetupChecklist.Step.AUTOSTART -> SetupEnvironment.openAppDetails(this)
         }
     }
 
