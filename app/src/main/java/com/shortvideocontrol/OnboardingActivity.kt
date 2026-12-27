@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -21,6 +22,7 @@ import com.shortvideocontrol.config.ControlPreferences
 import com.shortvideocontrol.config.KeyCodeNames
 import com.shortvideocontrol.config.KeyMappingRepository
 import com.shortvideocontrol.databinding.ActivityOnboardingBinding
+import com.shortvideocontrol.databinding.ItemAppLaunchBinding
 import com.shortvideocontrol.input.AxisInputInterpreter
 import com.shortvideocontrol.util.AccessibilityServiceStatus
 import com.shortvideocontrol.util.GamepadScanner
@@ -333,7 +335,7 @@ class OnboardingActivity : AppCompatActivity() {
     }
 }
 
-/** 主界面与引导页共用的 App 快捷按钮网格（每行 3 个）。 */
+/** 主界面与引导页共用的 App 图标网格：不超过 4 个排一行，更多时每行 3 个。 */
 internal object AppLaunchButtons {
     fun addTo(
         context: Context,
@@ -341,33 +343,35 @@ internal object AppLaunchButtons {
         apps: List<Pair<String, Intent>>,
         onLaunch: (Intent) -> Unit,
     ) {
-        val density = context.resources.displayMetrics.density
-        val gap = (8 * density).toInt()
-        apps.chunked(3).forEachIndexed { rowIndex, chunk ->
-            val row = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                ).apply { if (rowIndex > 0) topMargin = gap }
-            }
-            for (slot in 0 until 3) {
+        val columns = if (apps.size <= 4) 4 else 3
+        apps.chunked(columns).forEach { chunk ->
+            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            for (slot in 0 until columns) {
                 val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                    .apply { if (slot < 2) marginEnd = gap }
                 val entry = chunk.getOrNull(slot)
                 if (entry == null) {
-                    // 占位保持列宽一致，最后一行不足 3 个时按钮不会被拉伸
+                    // 占位保持列宽一致，最后一行不满时图标不会被拉开
                     row.addView(View(context), params)
                     continue
                 }
                 val (label, launchIntent) = entry
-                val button = LayoutInflater.from(context)
-                    .inflate(R.layout.item_app_launch, row, false) as Button
-                button.text = label
-                button.setOnClickListener { onLaunch(launchIntent) }
-                row.addView(button, params)
+                val item = ItemAppLaunchBinding.inflate(LayoutInflater.from(context), row, false)
+                item.tvAppName.text = label
+                item.ivAppIcon.setImageDrawable(appIcon(context, launchIntent))
+                item.root.setOnClickListener { onLaunch(launchIntent) }
+                row.addView(item.root, params)
             }
             container.addView(row)
+        }
+    }
+
+    private fun appIcon(context: Context, launchIntent: Intent): Drawable {
+        val packageManager = context.packageManager
+        return try {
+            packageManager.getApplicationIcon(launchIntent.`package` ?: launchIntent.component!!.packageName)
+        } catch (_: Exception) {
+            // 列表生成后恰好被卸载等情况，用系统默认图标占位
+            packageManager.defaultActivityIcon
         }
     }
 }
