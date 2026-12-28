@@ -122,8 +122,7 @@ class VideoModeHandler : ModeHandler {
             }
         }
         // 3) 默认坐标兜底（关注按钮位置不固定，不做坐标兜底避免误点）
-        // 抖音的按钮都带文字，认不出说明这一条布局不同，按估算位置点会点到别的按钮
-        if (command != GamepadCommand.FOLLOW && PageDetector.hasStandardRail(page) && page.app != VideoApp.DOUYIN) {
+        if (command != GamepadCommand.FOLLOW && PageDetector.hasDefaultPositions(page)) {
             val def = DefaultTapPositions.get(command)
             if (def != null) {
                 val ok = tapNormalized(def.x, def.y, ctx)
@@ -135,7 +134,7 @@ class VideoModeHandler : ModeHandler {
         }
         ctx.showFeedback(
             if (command == GamepadCommand.FOLLOW) "没有关注按钮，可能已关注"
-            else if (!PageDetector.hasStandardRail(page) || page.app == VideoApp.DOUYIN) "这一条没有「$feedbackText」按钮"
+            else if (!PageDetector.hasDefaultPositions(page)) "这一条没有「$feedbackText」按钮"
             else "未找到「$feedbackText」按钮，可在通知栏进入位置校准",
             isError = true,
         )

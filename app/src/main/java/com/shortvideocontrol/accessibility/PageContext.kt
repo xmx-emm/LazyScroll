@@ -37,6 +37,10 @@ data class PageContext(
                 .substringBefore(':')
                 .trim()
                 .lowercase(Locale.ROOT)
+            // 面板盖住时，底下的页面常常识别不稳（被遮住、暂停），不能因此清掉面板里的选中项
+            if (state != PageState.NORMAL && tag != PageDetector.TAG_COIN_DIALOG) {
+                return "$hostPackage/${app.name}/${state.name}"
+            }
             return "$hostPackage/${app.name}/${layout.name}/${state.name}/$tag"
         }
 }

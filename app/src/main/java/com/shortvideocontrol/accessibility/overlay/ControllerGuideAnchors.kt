@@ -10,7 +10,6 @@ import com.shortvideocontrol.accessibility.PageContext
 import com.shortvideocontrol.accessibility.PageDetector
 import com.shortvideocontrol.accessibility.RailScanner
 import com.shortvideocontrol.accessibility.SharePanelScanner
-import com.shortvideocontrol.accessibility.VideoApp
 import com.shortvideocontrol.config.CustomControlPoint
 
 /**
@@ -118,7 +117,7 @@ object ControllerGuideAnchors {
                     if (PageDetector.hasStandardRail(page)) {
                         mergeVideoTargets(
                             screenBox, railNodeBounds(rail), calibrated, densityScale,
-                            useDefaults = page.app != VideoApp.DOUYIN,
+                            useDefaults = PageDetector.hasDefaultPositions(page),
                         )
                     } else {
                         railNodeBounds(rail)

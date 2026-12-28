@@ -84,6 +84,14 @@ object ControllerGuide {
     private const val AVATAR_CLEARANCE_DP = 80
     private const val RAIL_LEFT_RATIO = 0.70f
 
+    /** 标题栏里的分享按钮虽然靠右，但不属于右栏 */
+    private const val TITLE_BAR_RATIO = 0.16f
+
+    /** 按钮横排在底部的页面（小红书视频）：列表底边放在作者那一行之上 */
+    private const val BOTTOM_BAR_RATIO = 0.90f
+    private const val BOTTOM_BAR_LEFT_RATIO = 0.30f
+    private const val BOTTOM_BAR_PANEL_RATIO = 0.775f
+
     fun actionsFor(mode: ControllerLegend.Mode): List<ActionSpec> = when (mode) {
         ControllerLegend.Mode.CONSENT -> listOf(
             ActionSpec(listOf(GamepadCommand.CONFIRM), "同意", Placement.BUTTON),
@@ -207,9 +215,18 @@ object ControllerGuide {
             )
         }
         val railTop = if (mode != ControllerLegend.Mode.VIDEO) null else {
-            onButtons.filter { !it.showAction && isInRail(it.target, screen) }.minOfOrNull { it.target.top }
+            onButtons.filter {
+                !it.showAction && isInRail(it.target, screen) &&
+                    it.target.centerY > screen.top + screen.height * TITLE_BAR_RATIO
+            }.minOfOrNull { it.target.top }
         }
-        return placePanel(panel, screen, scale, railTop) +
+        val panelBottom = when {
+            railTop == null -> null
+            railTop > screen.top + screen.height * BOTTOM_BAR_PANEL_RATIO ->
+                screen.top + (screen.height * BOTTOM_BAR_PANEL_RATIO).toInt()
+            else -> railTop - toPixels(AVATAR_CLEARANCE_DP, scale)
+        }
+        return placePanel(panel, screen, scale, panelBottom) +
             resolveCollisions(onButtons, screen, toPixels(ROW_GAP_DP, scale))
     }
 
@@ -217,14 +234,14 @@ object ControllerGuide {
         rows: List<Pair<String, String>>,
         screen: Box,
         scale: Float,
-        railTop: Int?,
+        panelBottom: Int?,
     ): List<Callout> {
         val edge = toPixels(EDGE_DP, scale)
         val height = toPixels(BADGE_HEIGHT_DP, scale)
         val step = height + toPixels(ROW_GAP_DP, scale)
         val lowest = (screen.bottom - edge - step * rows.size).coerceAtLeast(screen.top + edge)
-        val preferred = if (railTop != null) {
-            railTop - toPixels(AVATAR_CLEARANCE_DP, scale) - step * rows.size
+        val preferred = if (panelBottom != null) {
+            panelBottom - step * rows.size
         } else {
             screen.top + (screen.height * PANEL_TOP_RATIO).toInt()
         }
@@ -241,7 +258,7 @@ object ControllerGuide {
         }
     }
 
-    /** 右栏图标：压在图标右上角。其余按钮：贴在按钮上方，不遮住按钮文字。 */
+    /** 右栏和底栏图标：压在图标右上角。其余按钮：贴在按钮上方，不遮住按钮文字。 */
     internal fun placeKeyBadge(target: Box, keys: String, screen: Box, densityScale: Float): Box {
         val height = toPixels(KEY_BADGE_HEIGHT_DP, densityScale)
         val textWidth = keys.sumOf { if (it.code < 0x80) 0.68 else 1.0 } * KEY_TEXT_SIZE_DP
@@ -249,9 +266,16 @@ object ControllerGuide {
             ((KEY_BADGE_PADDING_DP * 2 + textWidth) * safeScale(densityScale)).roundToInt(),
             height,
         )
-        if (!isInRail(target, screen)) return placeBadge(target, width, height, screen, densityScale)
+        val inBottomBar = isInBottomBar(target, screen)
+        if (!inBottomBar && !isInRail(target, screen)) return placeBadge(target, width, height, screen, densityScale)
+        // 底栏按钮是「图标 + 数字」横排，图标在左端
+        val iconCenterX = if (inBottomBar && target.width > target.height * 1.2f) {
+            target.left + (target.height * 0.36f).toInt()
+        } else {
+            target.centerX
+        }
         val edge = toPixels(KEY_EDGE_DP, densityScale)
-        val left = (target.centerX + toPixels(ICON_CORNER_DP, densityScale))
+        val left = (iconCenterX + toPixels(ICON_CORNER_DP, densityScale))
             .coerceAtMost(screen.right - edge - width)
         val top = (target.top - toPixels(KEY_RAISE_DP, densityScale)).coerceIn(
             screen.top + edge,
@@ -259,6 +283,10 @@ object ControllerGuide {
         )
         return Box(left, top, left + width, top + height)
     }
+
+    internal fun isInBottomBar(target: Box, screen: Box): Boolean =
+        target.centerY > screen.top + screen.height * BOTTOM_BAR_RATIO &&
+            target.centerX > screen.left + screen.width * BOTTOM_BAR_LEFT_RATIO
 
     private fun isInRail(target: Box, screen: Box): Boolean =
         target.centerX >= screen.left + (screen.width * RAIL_LEFT_RATIO).toInt()

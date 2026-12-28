@@ -30,6 +30,13 @@ object PageDetector {
     fun hasStandardRail(page: PageContext): Boolean =
         page.tag != TAG_LIVE_PREVIEW && page.tag != TAG_PARTIAL_RAIL
 
+    /**
+     * 认不出按钮时能否按常见右栏位置估算。抖音各类视频布局不一，小红书的按钮在屏幕底部，
+     * 估算位置会点到别的内容。
+     */
+    fun hasDefaultPositions(page: PageContext): Boolean =
+        hasStandardRail(page) && page.app != VideoApp.DOUYIN && page.app != VideoApp.XIAOHONGSHU
+
     /** 首次启动隐私同意弹窗，A 点击「同意」关闭后才进入视频页 */
     const val TAG_CONSENT = ConsentDialogScanner.TAG
 

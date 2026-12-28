@@ -3,6 +3,7 @@ package com.shortvideocontrol.accessibility
 import android.graphics.Rect
 import android.view.accessibility.AccessibilityNodeInfo
 import com.shortvideocontrol.accessibility.NodeUtils.NodeSnapshot
+import com.shortvideocontrol.accessibility.overlay.ControllerGuide
 
 /**
  * 竖屏视频右侧操作栏扫描
@@ -50,6 +51,20 @@ object RailScanner {
     internal fun isEmptiedButton(className: String, text: String, childCount: Int): Boolean =
         className == "android.widget.Button" && text.isEmpty() && childCount == 0
 
+    /** 「6.5万人点赞」「99 人收藏」是说明文字，点下去会打开评论等别的内容 */
+    internal fun isSocialProof(label: String): Boolean = SOCIAL_PROOF.containsMatchIn(label)
+
+    private val SOCIAL_PROOF = Regex("人.{0,3}(点赞|喜欢|评论|收藏|分享|转发)")
+
+    private fun buttonForLabel(snap: NodeSnapshot): RailButton? = when {
+        isSocialProof(snap.label) -> null
+        NodeUtils.matchesAny(snap, likeKeywords) -> RailButton.LIKE
+        NodeUtils.matchesAny(snap, commentKeywords) -> RailButton.COMMENT
+        NodeUtils.matchesAny(snap, collectKeywords) -> RailButton.COLLECT
+        NodeUtils.matchesAny(snap, shareKeywords) -> RailButton.SHARE
+        else -> null
+    }
+
     private val FOLLOW_NOISE = Regex("[\\s+＋]|[，,]?\\s*按钮$")
 
     /** B站竖屏视频的翻页容器，右栏按钮都在它里面 */
@@ -92,6 +107,7 @@ object RailScanner {
         var topTabCount = 0
         var inStory = false
         val storyButtons = mutableMapOf<RailButton, NodeSnapshot>()
+        val bottomButtons = mutableMapOf<RailButton, NodeSnapshot>()
 
         NodeUtils.walk(root) { snap ->
             val b = snap.bounds
@@ -115,8 +131,12 @@ object RailScanner {
                     return@walk true
                 }
             }
+            if (isBottomBarButton(ControllerGuide.box(b), ControllerGuide.box(screen))) {
+                buttonForLabel(snap)?.let { bottomButtons.getOrPut(it) { snap } }
+            }
             if (inRail) {
                 when {
+                    isSocialProof(snap.label) -> Unit
                     like == null && NodeUtils.matchesAny(snap, likeKeywords) -> like = snap
                     comment == null && NodeUtils.matchesAny(snap, commentKeywords) -> comment = snap
                     collect == null && NodeUtils.matchesAny(snap, collectKeywords) -> collect = snap
@@ -138,6 +158,13 @@ object RailScanner {
         val follow = followCandidates.firstOrNull { cand ->
             !(hasTopTabBar && cand.bounds.bottom <= topBandLimit)
         }
+        // 小红书把点赞、收藏、评论横排在屏幕底部；至少认出两个才算，避免底部标签栏混进来
+        if (bottomButtons.size >= 2) {
+            like = bottomButtons[RailButton.LIKE] ?: bottomButtons[RailButton.COLLECT]?.let(::buttonBefore)
+            comment = bottomButtons[RailButton.COMMENT] ?: comment
+            collect = bottomButtons[RailButton.COLLECT] ?: collect
+            share = bottomButtons[RailButton.SHARE] ?: share
+        }
         return RailButtons(
             like = storyButtons[RailButton.LIKE] ?: like,
             comment = storyButtons[RailButton.COMMENT] ?: comment,
@@ -146,5 +173,23 @@ object RailScanner {
             follow = follow,
             coin = storyButtons[RailButton.COIN],
         )
+    }
+
+    /** 底部操作栏里的按钮：贴着屏幕底边、不太宽，且不在左侧输入框的位置 */
+    internal fun isBottomBarButton(b: ControllerGuide.Box, screen: ControllerGuide.Box): Boolean =
+        ControllerGuide.isInBottomBar(b, screen) &&
+            b.width < screen.width * 0.35f && b.height < screen.height * 0.08f
+
+    /** 点赞图标没有文案时，取收藏左边紧挨着的那个按钮 */
+    private fun buttonBefore(button: NodeSnapshot): NodeSnapshot? {
+        val self = NodeUtils.clickableSelfOrAncestor(button.node) ?: return null
+        val parent = NodeUtils.parentOf(self) ?: return null
+        val own = Rect().also(self::getBoundsInScreen)
+        return NodeUtils.collect(parent) { snap ->
+            snap.depth == 1 && snap.clickable && !snap.bounds.isEmpty &&
+                snap.bounds.right <= own.left + own.width() / 10 &&
+                kotlin.math.abs(snap.bounds.height() - own.height()) <= own.height() / 5 &&
+                snap.bounds.width() < own.width() * 1.5f
+        }.maxByOrNull { it.bounds.left }
     }
 }

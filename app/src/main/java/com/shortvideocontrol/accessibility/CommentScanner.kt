@@ -24,7 +24,7 @@ object CommentScanner {
     )
 
     /** 展开子评论的按钮/行文案（"展开23条回复"、"查看全部 8 条回复"、"更多回复"等） */
-    val expandRegex = Regex("(展开|查看)\\s*(全部)?\\s*[\\d.,]*[万wW+]*\\s*条?\\s*(回复|评论)|更多回复|共\\s*[\\d.,]+\\s*条回复")
+    val expandRegex = Regex("(展开|查看)\\s*(全部)?\\s*[\\d.,]*[万wW+]*\\s*条?\\s*(回复|评论)|展开更多|更多回复|共\\s*[\\d.,]+\\s*条回复")
 
     private const val BILI_COMMENT_LIST = "cmt3_recycler"
 
@@ -242,7 +242,8 @@ object CommentScanner {
         return CommentItem(
             node = node,
             bounds = bounds,
-            textKey = joined.take(48),
+            // 展开后「展开 N 条回复」会变，不能用来认评论
+            textKey = texts.filterNot { expandRegex.containsMatchIn(it) }.ifEmpty { texts }.joinToString("|").take(48),
             likeButton = likeBtn,
             expandButton = expandBtn,
             isExpandRow = isExpandRow,

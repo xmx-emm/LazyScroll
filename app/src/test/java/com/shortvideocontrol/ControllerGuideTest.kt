@@ -68,6 +68,32 @@ class ControllerGuideTest {
     }
 
     @Test
+    fun `bottom bar layout puts keys on icons and the column at the lower right`() {
+        val phone = ControllerGuide.Box(0, 0, 1116, 2480)
+        val like = ControllerGuide.Box(504, 2307, 719, 2434)
+        val collect = ControllerGuide.Box(719, 2307, 935, 2433)
+        val callouts = ControllerGuide.place(
+            ControllerLegend.Mode.VIDEO, defaults, phone,
+            mapOf(
+                GamepadCommand.LIKE to like,
+                GamepadCommand.COLLECT to collect,
+                GamepadCommand.OPEN_COMMENTS to ControllerGuide.Box(935, 2307, 1116, 2433),
+                GamepadCommand.SHARE to ControllerGuide.Box(990, 130, 1090, 240),
+            ),
+            densityScale = 2.75f,
+        )
+        val x = callouts.single { it.action == "点赞" }.badge
+        assertTrue("贴着爱心右上角", x.left in 547..600 && x.top in 2280..2320)
+        assertTrue(callouts.single { it.action == "收藏" }.badge.right < collect.centerX + 40)
+        val panel = callouts.filter { it.showAction }
+        assertEquals(3, panel.size)
+        panel.forEach {
+            assertTrue(it.badge.left > phone.width * 0.7f)
+            assertTrue(it.badge.top > phone.height * 0.65f && it.badge.bottom < phone.height * 0.78f)
+        }
+    }
+
+    @Test
     fun `column falls back to the left when there is no room above the rail`() {
         val landscape = ControllerGuide.Box(0, 0, 1920, 1080)
         val like = ControllerGuide.Box(1780, 200, 1880, 300)

@@ -65,7 +65,7 @@ class CommentNavigator {
                 } else {
                     (target.bounds.top - viewport.top - 32).coerceAtLeast(-(viewport.height() * 0.6f).toInt())
                 }
-                scrollPanelBy(delta, panel, ctx) { reAnchor(targetKey, direction, ctx) }
+                scrollPanelBy(delta, panel, ctx) { reAnchor(targetKey, target.bounds.top - delta, ctx) }
             }
         } else {
             // 已是树中最后/最前一项：翻半屏后前进一条
@@ -100,23 +100,76 @@ class CommentNavigator {
         item.expandButton?.let {
             if (NodeUtils.clickNode(it.node)) {
                 ctx.showFeedback("展开回复")
+                followExpanded(items, idx, rowIdx = idx.takeIf { item.isExpandRow }, ctx)
                 return true
             }
         }
         // 2) 该项本身是"展开N条回复"行（抖音样式）
         if (item.isExpandRow && NodeUtils.clickNode(item.node)) {
             ctx.showFeedback("展开回复")
+            followExpanded(items, idx, rowIdx = idx, ctx)
             return true
         }
         // 3) 下一项是展开行 → 视为本评论的展开入口
         val next = items.getOrNull(idx + 1)
         if (next != null && next.isExpandRow && NodeUtils.clickNode(next.node)) {
             ctx.showFeedback("展开回复")
+            followExpanded(items, idx, rowIdx = null, ctx)
             return true
         }
         ctx.showFeedback("该评论没有更多回复")
         return true
     }
+
+    /**
+     * 展开后列表会插入回复，有的 App 还会顺势滚动，选中框要跟过去。
+     * 选中的是评论：继续选中它；选中的是「展开」行（[rowIdx]，点完就被回复顶替）：选中第一条新回复。
+     */
+    private fun followExpanded(
+        items: List<CommentScanner.CommentItem>,
+        idx: Int,
+        rowIdx: Int?,
+        ctx: ControlContext,
+    ) {
+        val epoch = sessionEpoch
+        val selected = anchorKey
+        val oldTop = items[idx].bounds.top
+        val row = rowIdx?.let { items[it] }
+        val above = rowIdx?.let { items.getOrNull(it - 1) }
+        var expectedKey = selected
+
+        fun relocate(triesLeft: Int) {
+            // 等待期间又按了键，选中项已经换了
+            if (epoch != sessionEpoch || busy || anchorKey != expectedKey) return
+            val panel = ctx.currentPage(forceRefresh = true)?.commentPanel ?: return
+            val root = ctx.gestures.root ?: return
+            val now = CommentScanner.listItems(root, panel)
+            val target = if (row == null) {
+                now.getOrNull(nearest(now, selected.orEmpty(), oldTop))
+            } else {
+                val aboveIdx = above?.let { nearest(now, it.textKey, it.bounds.top) } ?: -1
+                val candidate = if (aboveIdx >= 0) now.getOrNull(aboveIdx + 1)
+                else now.firstOrNull { it.bounds.top >= oldTop - row.bounds.height() / 2 }
+                // 回复还没加载出来，「展开」行仍在原处
+                candidate?.takeIf { it.textKey != row.textKey }
+            }
+            android.util.Log.d(TAG, "展开后重新定位 top=$oldTop → ${target?.bounds?.top}")
+            // 第一次总是重新亮框（它可能已自动隐去），之后只在位置变了才动
+            if (target != null &&
+                (triesLeft == EXPAND_TRIES || target.textKey != anchorKey || target.bounds != anchorBounds)
+            ) {
+                select(target, panel, ctx)
+                expectedKey = anchorKey
+            }
+            if (triesLeft > 0 && (row == null || target == null)) {
+                ctx.handler.postDelayed({ relocate(triesLeft - 1) }, EXPAND_RETRY_MS)
+            }
+        }
+        ctx.handler.postDelayed({ relocate(EXPAND_TRIES) }, EXPAND_SETTLE_MS)
+    }
+
+    private fun nearest(items: List<CommentScanner.CommentItem>, key: String, top: Int): Int =
+        nearestIndex(items.map { it.textKey }, items.map { it.bounds.top }, key, top)
 
     /** 点赞选中评论 */
     fun likeSelected(page: PageContext, ctx: ControlContext): Boolean {
@@ -142,7 +195,7 @@ class CommentNavigator {
     private fun resolveAnchor(items: List<CommentScanner.CommentItem>): Int? {
         val key = anchorKey
         if (key != null) {
-            val byKey = items.indexOfFirst { it.textKey == key }
+            val byKey = nearest(items, key, anchorBounds?.top ?: 0)
             if (byKey >= 0) return byKey
         }
         val bounds = anchorBounds ?: return null
@@ -177,12 +230,12 @@ class CommentNavigator {
         }
     }
 
-    private fun reAnchor(targetKey: String, direction: Int, ctx: ControlContext) {
+    private fun reAnchor(targetKey: String, expectedTop: Int, ctx: ControlContext) {
         val page = ctx.currentPage(forceRefresh = true) ?: return
         val panel = page.commentPanel ?: return
         val root = ctx.gestures.root ?: return
         val items = CommentScanner.listItems(root, panel)
-        val target = items.firstOrNull { it.textKey == targetKey }
+        val target = items.getOrNull(nearest(items, targetKey, expectedTop))
         when {
             target != null -> select(target, panel, ctx)
             items.isNotEmpty() -> selectCentermost(items, panel, ctx)
@@ -275,7 +328,14 @@ class CommentNavigator {
         return ok
     }
 
-    private companion object {
-        const val TAG = "CommentNav"
+    internal companion object {
+        private const val TAG = "CommentNav"
+        private const val EXPAND_SETTLE_MS = 350L
+        private const val EXPAND_RETRY_MS = 450L
+        private const val EXPAND_TRIES = 2
+
+        /** 「展开 2 条回复」这类文字会在多条评论下重复，取离 [top] 最近的一条；没有时为 -1 */
+        internal fun nearestIndex(keys: List<String>, tops: List<Int>, key: String, top: Int): Int =
+            keys.indices.filter { keys[it] == key }.minByOrNull { kotlin.math.abs(tops[it] - top) } ?: -1
     }
 }
