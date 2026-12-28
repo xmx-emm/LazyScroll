@@ -90,6 +90,12 @@ internal object ActiveWindowPolicy {
             normalizePackage(eventPackage) == "miui.systemui.plugin" || isApplicationWindow == false
         )
 
+    fun isTextField(className: String): Boolean = className.endsWith("EditText")
+
+    /** 事件来自正在控制的视频 App 的输入框 */
+    fun isTextFieldOfHost(eventPackage: String, eventClassName: String, foregroundPackage: String): Boolean =
+        VideoApp.isControlPackage(eventPackage) && eventPackage == foregroundPackage && isTextField(eventClassName)
+
     private fun isOwnWindow(rootPackage: String, ownPackage: String): Boolean {
         val own = normalizePackage(ownPackage)
         return own.isNotEmpty() && normalizePackage(rootPackage) == own

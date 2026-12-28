@@ -187,6 +187,15 @@ class ActiveWindowPolicyTest {
         )
     }
 
+    @Test
+    fun `only text fields of the controlled app ask for the keyboard`() {
+        val bili = "tv.danmaku.bili"
+        assertTrue(ActiveWindowPolicy.isTextFieldOfHost(bili, "android.widget.EditText", bili))
+        assertFalse(ActiveWindowPolicy.isTextFieldOfHost(bili, "android.widget.TextView", bili))
+        assertFalse(ActiveWindowPolicy.isTextFieldOfHost("com.example.chat", "android.widget.EditText", "com.example.chat"))
+        assertFalse(ActiveWindowPolicy.isTextFieldOfHost(bili, "android.widget.EditText", "com.ss.android.ugc.aweme"))
+    }
+
     private fun belongs(
         rootPackage: String,
         foregroundPackage: String = "",

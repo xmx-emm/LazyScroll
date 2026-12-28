@@ -63,7 +63,7 @@ graph TD
 
 1. Accessibility `onKeyEvent` accepts only connected, non-virtual gamepad devices selected by stable descriptor, and consumes their input only while control is active and a supported app or verified transient share panel owns the active window.
    The setup, key-mapping, and custom-control screens reuse the same physical-device and mappable-key eligibility rule.
-2. Android 14+ axes arrive through accessibility motion events; older Android versions use the foreground service overlay, which yields while an IME is visible. Both owners cancel the held-axis state when Android removes its controller.
+2. Android 14+ axes arrive through accessibility motion events; older Android versions use the foreground service overlay, which yields while an IME is visible or the host page has a waiting text field. Both owners cancel the held-axis state when Android removes its controller.
 3. Input maps to `GamepadCommand`, the current accessibility tree maps to `PageContext`, and `CommandRouter` selects the page-specific handler.
 4. Handlers prefer calibrated positions and recognized nodes, then fall back to default full-screen coordinates and accessibility gestures.
 5. Debug builds accept `test_cmd` extras through `MainActivity`; a long right-stick press dumps the current accessibility tree.
@@ -84,7 +84,7 @@ graph TD
 - Mode handlers return `false` only for unsupported commands; supported failures stay consumed and preserve their specific feedback instead of being relabeled as unsupported.
 - Delayed navigation callbacks must be scoped to the input session that created them; reset/host changes invalidate pending grid and comment re-anchoring.
 - Normal and fast-scroll commands that perform the same vertical-video gesture share one directional animation throttle.
-- Pre-Android-14 overlay focus must not block soft-keyboard input.
+- Pre-Android-14 overlay focus must not block soft-keyboard input. Waiting for a visible IME is a deadlock (no host focus, no IME), so `GamepadInputService.yieldForTextInput()` removes the overlay first: on `TYPE_VIEW_FOCUSED`/`TYPE_VIEW_CLICKED` from a host `EditText`, or when a scan finds an empty `EditText` that is focused or in the top 20% of the screen (`hasInputField`). It stays off until a scan no longer finds one: Douyin's search page reopens the IME on every window-focus gain, so relaying back there would never leave the page. Search result pages have no `EditText` (Bilibili) or a filled one that keeps focus (Douyin), so the stick returns. Do not key this on activity class names; Douyin does not always send that event. Douyin also stacks 2px-wide `KeyboardMonitor` windows on top, which `topApplicationRoot()` skips.
 - Coordinates use real full-screen bounds to account for cutouts and gesture navigation; normalized `1.0` maps to the last valid pixel and edge swipes shift inward to preserve travel.
 - Custom-control form percentages must be finite values from `0` through `100`; invalid input remains visible and is rejected instead of being clamped or replaced.
 - Persisted custom-control records are fail-closed: blank scopes, unknown enums, and invalid coordinates are dropped individually rather than converted to wildcard taps.

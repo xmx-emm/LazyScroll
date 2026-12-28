@@ -246,6 +246,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
             val controlledPkg: String?,
             /** null = 不显示键位提示 */
             val guide: List<ControllerGuide.Callout>?,
+            val hasInputField: Boolean = false,
         ) : ScanResult()
     }
 
@@ -363,7 +364,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
                 else detected.copy(scrollArea = NodeUtils.findLargestScrollable(root)?.bounds?.let(::Rect))
             }
             val guide = if (input.guideWanted && page.isShortVideoApp) buildGuide(page, root) else null
-            ScanResult.Page(page, controlledPkg, guide)
+            ScanResult.Page(page, controlledPkg, guide, controlledPkg != null && hasInputField(root))
         } catch (e: Exception) {
             Log.w(TAG, "页面识别异常: ${e.message}")
             ScanResult.Keep
@@ -396,6 +397,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
                 result.controlledPkg?.let {
                     foregroundPkg = it
                     lastVideoPkg = it
+                    syncTextInput(result.hasInputField)
                     // 启动过程中夹杂的其他窗口事件会误判"已离开"，且之后不一定再有
                     // 窗口事件来纠正，所以以实际扫描到的前台窗口为准
                     GamepadInputService.notifyForegroundApp(
@@ -473,11 +475,17 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         topApplicationRoot()?.takeIf { it.packageName?.toString() == hostPackage }
 
     private fun topApplicationRoot(): AccessibilityNodeInfo? = try {
-        windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+        windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && !isSliver(it) }
             .maxByOrNull { it.layer }
             ?.root
     } catch (_: Exception) {
         null
+    }
+
+    /** 抖音用 2 像素宽的窗口监听键盘高度，盖在页面上面但没有内容 */
+    private fun isSliver(window: AccessibilityWindowInfo): Boolean {
+        val bounds = Rect().also(window::getBoundsInScreen)
+        return bounds.width() <= SLIVER_PX || bounds.height() <= SLIVER_PX
     }
 
     /** 活动窗口就是上次扫描过的视频 App 窗口；只比对编号，不等宿主应答 */
@@ -494,7 +502,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
     /** 只比对窗口编号，不等宿主应答；查不到最上层窗口时按没有换处理，由扫描继续确认 */
     private fun isHostWindowCovered(): Boolean {
         val top = try {
-            windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.maxByOrNull { it.layer }
+            windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && !isSliver(it) }.maxByOrNull { it.layer }
         } catch (_: Exception) {
             null
         }
@@ -699,8 +707,10 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
                     @Suppress("DEPRECATION")
                     val copy = AccessibilityEvent.obtain(event)
                     onRouter { onTouched(copy.source) }
+                    onTextFieldActive(event)
                 }
             }
+            AccessibilityEvent.TYPE_VIEW_FOCUSED -> onTextFieldActive(event)
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
                 if (controlActive() && event.packageName?.toString() == foregroundPkg) {
                     notifyContentMoved()
@@ -709,6 +719,57 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
             else -> Unit
         }
     }
+
+    /**
+     * 输入框获得光标或被点中：Android 14 以下的摇杆悬浮窗占着焦点，键盘弹不出来。
+     * 先让出焦点，等视频 App 拿到焦点后替用户再点一次输入框。
+     */
+    private fun onTextFieldActive(event: AccessibilityEvent) {
+        val pkg = event.packageName?.toString() ?: return
+        if (!ActiveWindowPolicy.isTextFieldOfHost(pkg, event.className?.toString().orEmpty(), foregroundPkg)) return
+        if (lastImeVisible || !GamepadInputService.yieldForTextInput()) return
+        Log.d(TAG, "输入框激活，让出焦点给 $pkg")
+        // 光标和键盘就位前的扫描可能还看不到输入框，这段时间内不收回
+        textInputHoldUntil = android.os.SystemClock.uptimeMillis() + TEXT_INPUT_HOLD_MS
+        handler.postDelayed({ if (GamepadInputService.textInputActive) schedulePageRefresh(0L) }, TEXT_INPUT_HOLD_MS)
+        @Suppress("DEPRECATION")
+        val copy = AccessibilityEvent.obtain(event)
+        commandHandler.postDelayed({
+            if (lastImeVisible || !gesturesAllowed()) return@postDelayed
+            val field = copy.source ?: return@postDelayed
+            if (field.refresh() && field.isFocused) field.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        }, TEXT_FIELD_CLICK_DELAY_MS)
+    }
+
+    /** 只在主线程读写 */
+    private var textInputHoldUntil = 0L
+
+    /**
+     * 页面上有等待输入的输入框时一直让出焦点，不能等键盘收起就收回：
+     * 搜索页每次拿回焦点都会弹出键盘，按返回只会弹出键盘，退不出去。
+     */
+    private fun syncTextInput(hasInputField: Boolean) {
+        if (Build.VERSION.SDK_INT >= 34 || lastImeVisible) return
+        if (hasInputField) {
+            GamepadInputService.yieldForTextInput()
+        } else if (android.os.SystemClock.uptimeMillis() >= textInputHoldUntil) {
+            GamepadInputService.endTextInput()
+        }
+    }
+
+    /**
+     * 键盘收起后仍在等待输入的空输入框。搜索页的在顶部，不一定有光标；其他位置的（评论、弹幕）有光标才算。
+     * 已经填了字的不算：抖音搜索结果页的输入框一直留着光标，那里要用摇杆翻。
+     */
+    private fun hasInputField(root: AccessibilityNodeInfo): Boolean = NodeUtils.findFirst(root) { snap ->
+        ActiveWindowPolicy.isTextField(snap.className) && snap.node.isVisibleToUser &&
+            isEmptyField(snap) &&
+            (snap.node.isFocused || snap.bounds.bottom <= screen.height() * SEARCH_FIELD_MAX_BOTTOM)
+    } != null
+
+    /** 空输入框读到的文字是灰色提示 */
+    private fun isEmptyField(snap: NodeUtils.NodeSnapshot): Boolean = snap.text.isEmpty() ||
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && snap.node.isShowingHintText
 
     /** 内容事件非常密集，已有一个在排队时不再重复投递 */
     private fun notifyContentMoved() {
@@ -790,6 +851,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
             lastImeVisible = imeVisible
             Log.d(TAG, "输入法窗口可见性变化: $imeVisible")
             GamepadInputService.notifyImeVisible(imeVisible)
+            textInputHoldUntil = 0L
         }
     }
 
@@ -1471,6 +1533,12 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         private const val TAG = "ShortVideoA11y"
         private const val MAX_REFRESH_WAIT_MS = 600L
         private const val WINDOW_TYPE_WAIT_MS = 120L
+        private const val SLIVER_PX = 4
+        /** 悬浮窗移除后，视频 App 拿回窗口焦点需要的时间 */
+        private const val TEXT_FIELD_CLICK_DELAY_MS = 350L
+        private const val TEXT_INPUT_HOLD_MS = 2_500L
+        /** 搜索框下沿不超过屏幕高度的这个比例 */
+        private const val SEARCH_FIELD_MAX_BOTTOM = 0.2f
         private const val MAX_HOST_MISSES = 6
         private const val HOST_RETRY_MS = 150L
         private const val PENDING_COMMAND_MAX_MS = 5000L

@@ -145,6 +145,7 @@ class GamepadInputService : Service() {
     private fun resetCompatState() {
         foregroundIsVideoApp = false
         imeVisible = false
+        textInputActive = false
     }
 
     private fun updateCompatOverlay() {
@@ -154,6 +155,7 @@ class GamepadInputService : Service() {
             !isRunning -> "控制未开启"
             !foregroundIsVideoApp -> "前台不是受控应用"
             imeVisible -> "输入法可见"
+            textInputActive -> "光标在输入框里"
             !needsCompatOverlay() -> "无需兼容、无权限或未接手柄"
             else -> null
         }
@@ -371,6 +373,30 @@ class GamepadInputService : Service() {
             imeVisible = visible
             val service = serviceReference?.get() ?: return
             service.handler.post { service.updateCompatOverlay() }
+        }
+
+        /** 光标在视频 App 的输入框里，焦点要留给它 */
+        @Volatile
+        var textInputActive = false
+            private set
+
+        /**
+         * 悬浮窗占着焦点时键盘弹不出来，等键盘可见再让位就永远等不到，所以要先让出焦点。
+         * 返回 true 表示刚刚让出；只在主线程调用。
+         */
+        fun yieldForTextInput(): Boolean {
+            val service = serviceReference?.get() ?: return false
+            // 转发返回时也会短暂让出焦点，输入框因此重新获得光标，不代表用户要打字
+            if (textInputActive || service.relayingBack || !service.needsCompatOverlay()) return false
+            textInputActive = true
+            service.updateCompatOverlay()
+            return true
+        }
+
+        fun endTextInput() {
+            if (!textInputActive) return
+            textInputActive = false
+            serviceReference?.get()?.updateCompatOverlay()
         }
 
         /** Cancel any pre-Android-14 held-axis repeat before opening calibration. */
