@@ -16,6 +16,7 @@ object RailScanner {
         val collect: NodeSnapshot? = null,
         val share: NodeSnapshot? = null,
         val follow: NodeSnapshot? = null,
+        val coin: NodeSnapshot? = null,
     ) {
         val foundCount: Int
             get() = listOfNotNull(like, comment, collect, share).size
@@ -54,7 +55,7 @@ object RailScanner {
     /** B站竖屏视频的翻页容器，右栏按钮都在它里面 */
     private const val STORY_PAGER_ID = "story_view_pager"
 
-    internal enum class RailButton { LIKE, COMMENT, COLLECT, SHARE }
+    internal enum class RailButton { LIKE, COMMENT, COIN, COLLECT, SHARE }
 
     /**
      * B站竖屏视频的按钮没有任何文案，只能按 resource-id 认。
@@ -63,6 +64,7 @@ object RailScanner {
     internal fun storyButtonForId(viewId: String): RailButton? = when (viewId) {
         "like_layout" -> RailButton.LIKE
         "comment_layout" -> RailButton.COMMENT
+        "coin_layout" -> RailButton.COIN
         "favorite_layout" -> RailButton.COLLECT
         "share_layout" -> RailButton.SHARE
         else -> null
@@ -142,6 +144,7 @@ object RailScanner {
             collect = storyButtons[RailButton.COLLECT] ?: collect,
             share = storyButtons[RailButton.SHARE] ?: share,
             follow = follow,
+            coin = storyButtons[RailButton.COIN],
         )
     }
 }

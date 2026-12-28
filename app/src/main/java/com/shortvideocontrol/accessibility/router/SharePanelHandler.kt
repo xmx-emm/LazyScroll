@@ -5,10 +5,13 @@ import com.shortvideocontrol.accessibility.GamepadCommand
 import com.shortvideocontrol.accessibility.PageContext
 import com.shortvideocontrol.accessibility.SharePanelScanner
 import com.shortvideocontrol.accessibility.NodeUtils
+import com.shortvideocontrol.accessibility.VideoApp
+import com.shortvideocontrol.accessibility.nav.ShareNavigator
 
 /**
- * Conservative share-sheet mode. Share targets are intentionally not
- * keyboard-navigated: their order differs between ROMs and installed apps.
+ * Conservative share-sheet mode. System and other apps' share targets are
+ * intentionally not keyboard-navigated: their order differs between ROMs and
+ * installed apps. Douyin's own panel has a stable layout, see [ShareNavigator].
  * B/back/share/comment close the sheet; every other command is consumed so it
  * cannot accidentally activate a target or the video underneath it.
  */
@@ -16,7 +19,21 @@ class SharePanelHandler : ModeHandler {
 
     override val modeName: String = "分享面板"
 
+    private val navigator = ShareNavigator()
+
+    override fun reset() = navigator.reset()
+
     override fun handle(command: GamepadCommand, page: PageContext, ctx: ControlContext): Boolean {
+        if (page.app == VideoApp.DOUYIN) {
+            when (command) {
+                GamepadCommand.NAV_LEFT -> return navigator.move(-1, 0, ctx)
+                GamepadCommand.NAV_RIGHT -> return navigator.move(1, 0, ctx)
+                GamepadCommand.NAV_UP -> return navigator.move(0, -1, ctx)
+                GamepadCommand.NAV_DOWN -> return navigator.move(0, 1, ctx)
+                GamepadCommand.CONFIRM -> return navigator.confirm(ctx)
+                else -> Unit
+            }
+        }
         return when (command) {
             GamepadCommand.BACK,
             GamepadCommand.SHARE,

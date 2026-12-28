@@ -21,6 +21,7 @@ object SharePanelScanner {
 
     private val targetKeywords = listOf(
         "微信", "朋友圈", "qq", "微博", "复制链接", "保存本地",
+        "分享链接", "建群分享", "转发到日常", "私信发送", "帮上热门",
         "抖音好友", "蓝牙", "附近分享", "附近的设备", "短信", "邮件",
         "whatsapp", "messenger", "facebook", "telegram", "gmail", "line",
         "copy link", "share via", "nearby share",

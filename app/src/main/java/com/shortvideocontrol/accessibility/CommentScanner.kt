@@ -26,6 +26,8 @@ object CommentScanner {
     /** 展开子评论的按钮/行文案（"展开23条回复"、"查看全部 8 条回复"、"更多回复"等） */
     val expandRegex = Regex("(展开|查看)\\s*(全部)?\\s*[\\d.,]*[万wW+]*\\s*条?\\s*(回复|评论)|更多回复|共\\s*[\\d.,]+\\s*条回复")
 
+    private const val BILI_COMMENT_LIST = "cmt3_recycler"
+
     private val likeKeywords = listOf("点赞", "赞", "like")
 
     /** 评论项自带的点赞按钮描述："赞12"、"赞 1.2万,未选中" 等（要求带数字，排除裸"赞"） */
@@ -66,6 +68,8 @@ object CommentScanner {
     fun detectPanel(root: AccessibilityNodeInfo, screen: Rect): PanelInfo? {
         if (screen.isEmpty) return null
         val h = screen.height()
+
+        biliPanel(root, screen)?.let { return it }
 
         var title: NodeSnapshot? = null
         var inputHint: NodeSnapshot? = null
@@ -108,6 +112,16 @@ object CommentScanner {
         )
         if (viewport.height() < h * 0.15f) return null
         return PanelInfo(panel, list, viewport)
+    }
+
+    /** B站评论：标题和输入框文案不固定，直接认评论列表控件；列表底边就是输入框顶边 */
+    private fun biliPanel(root: AccessibilityNodeInfo, screen: Rect): PanelInfo? {
+        val list = NodeUtils.findFirst(root) { snap ->
+            snap.viewId == BILI_COMMENT_LIST && snap.node.isVisibleToUser &&
+                snap.bounds.width() > screen.width() * 0.6f && snap.bounds.height() > screen.height() * 0.15f
+        } ?: return null
+        val panel = Rect(screen.left, list.bounds.top, screen.right, screen.bottom)
+        return PanelInfo(panel, list, Rect(list.bounds))
     }
 
     /** 统计 region 内的评论行特征数量（最多数到 2 即满足） */
@@ -192,7 +206,9 @@ object CommentScanner {
             }
         }
 
-        return items.distinctBy { it.bounds.top }.sortedBy { it.bounds.top }
+        // B站列表里还夹着「热门评论」这类标题行，不是评论
+        val comments = if (panel.list?.viewId == BILI_COMMENT_LIST) items.filter { it.likeButton != null } else items
+        return comments.distinctBy { it.bounds.top }.sortedBy { it.bounds.top }
     }
 
     private fun buildItem(node: AccessibilityNodeInfo, bounds: Rect): CommentItem? {
@@ -211,7 +227,7 @@ object CommentScanner {
                 expandBtn = snap
             }
             if (likeBtn == null && snap.bounds.width() < bounds.width() * 0.35f &&
-                NodeUtils.matchesAny(snap, likeKeywords) &&
+                (snap.viewId == "like_button" || NodeUtils.matchesAny(snap, likeKeywords)) &&
                 !expandRegex.containsMatchIn(snap.label) &&
                 NodeUtils.hasClickableSelfOrAncestor(snap.node)
             ) {

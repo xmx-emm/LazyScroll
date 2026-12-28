@@ -10,6 +10,7 @@ import com.shortvideocontrol.accessibility.PageContext
 import com.shortvideocontrol.accessibility.PageDetector
 import com.shortvideocontrol.accessibility.RailScanner
 import com.shortvideocontrol.accessibility.SharePanelScanner
+import com.shortvideocontrol.accessibility.VideoApp
 import com.shortvideocontrol.config.CustomControlPoint
 
 /**
@@ -28,6 +29,7 @@ object ControllerGuideAnchors {
         nodeBounds: Map<GamepadCommand, ControllerGuide.Box>,
         calibrated: Map<GamepadCommand, Pair<Float, Float>>,
         densityScale: Float = 1f,
+        useDefaults: Boolean = true,
     ): Map<GamepadCommand, ControllerGuide.Box> {
         val out = mutableMapOf<GamepadCommand, ControllerGuide.Box>()
         val commands = listOf(
@@ -53,7 +55,7 @@ object ControllerGuideAnchors {
                 )
                 continue
             }
-            if (command == GamepadCommand.FOLLOW) continue
+            if (command == GamepadCommand.FOLLOW || !useDefaults) continue
             val def = DefaultTapPositions.get(command) ?: continue
             out[command] = ControllerGuide.ratioRect(
                 screen,
@@ -62,6 +64,7 @@ object ControllerGuideAnchors {
                 ControllerGuide.toPixels(48, densityScale),
             )
         }
+        nodeBounds[GamepadCommand.COIN]?.let { out[GamepadCommand.COIN] = it }
         return out
     }
 
@@ -71,6 +74,7 @@ object ControllerGuideAnchors {
         rail.comment?.let { out[GamepadCommand.OPEN_COMMENTS] = ControllerGuide.box(it.bounds) }
         rail.collect?.let { out[GamepadCommand.COLLECT] = ControllerGuide.box(it.bounds) }
         rail.share?.let { out[GamepadCommand.SHARE] = ControllerGuide.box(it.bounds) }
+        rail.coin?.let { out[GamepadCommand.COIN] = ControllerGuide.box(it.bounds) }
         rail.follow?.let { out[GamepadCommand.FOLLOW] = ControllerGuide.box(it.bounds) }
         return out
     }
@@ -112,7 +116,10 @@ object ControllerGuideAnchors {
                 val rail = if (root != null) RailScanner.scan(root, screen) else RailScanner.RailButtons()
                 anchors.putAll(
                     if (PageDetector.hasStandardRail(page)) {
-                        mergeVideoTargets(screenBox, railNodeBounds(rail), calibrated, densityScale)
+                        mergeVideoTargets(
+                            screenBox, railNodeBounds(rail), calibrated, densityScale,
+                            useDefaults = page.app != VideoApp.DOUYIN,
+                        )
                     } else {
                         railNodeBounds(rail)
                     },
@@ -145,12 +152,16 @@ object ControllerGuideAnchors {
                     labeledButton(root, screen, listOf("关注", "+ 关注", "＋关注"))?.let {
                         anchors[GamepadCommand.FOLLOW] = it
                     }
+                    NodeUtils.findFirst(root) { it.viewId == "frame_coin" && !it.bounds.isEmpty }?.let {
+                        anchors[GamepadCommand.COIN] = ControllerGuide.box(it.bounds)
+                    }
                     commentTab(root, screen)?.let {
                         anchors[GamepadCommand.OPEN_COMMENTS] = it
                     }
                 }
             }
-            ControllerLegend.Mode.SHARE -> {
+            ControllerLegend.Mode.COIN -> Unit
+            ControllerLegend.Mode.SHARE, ControllerLegend.Mode.SHARE_PICK -> {
                 if (root != null) {
                     val panel = SharePanelScanner.detect(root, screen)
                     val close = panel?.close?.bounds

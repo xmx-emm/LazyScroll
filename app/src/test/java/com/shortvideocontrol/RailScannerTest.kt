@@ -14,6 +14,7 @@ class RailScannerTest {
     fun `recognizes unlabeled Bilibili story buttons by id`() {
         assertEquals(RailButton.LIKE, RailScanner.storyButtonForId("like_layout"))
         assertEquals(RailButton.COMMENT, RailScanner.storyButtonForId("comment_layout"))
+        assertEquals(RailButton.COIN, RailScanner.storyButtonForId("coin_layout"))
         assertEquals(RailButton.COLLECT, RailScanner.storyButtonForId("favorite_layout"))
         assertEquals(RailButton.SHARE, RailScanner.storyButtonForId("share_layout"))
     }
@@ -38,7 +39,7 @@ class RailScannerTest {
 
     @Test
     fun `ignores coin follow and non-clickable children`() {
-        listOf("coin_layout", "follow", "like_icon", "comment_text", "").forEach {
+        listOf("coin_text", "follow", "like_icon", "comment_text", "").forEach {
             assertNull(it, RailScanner.storyButtonForId(it))
         }
     }

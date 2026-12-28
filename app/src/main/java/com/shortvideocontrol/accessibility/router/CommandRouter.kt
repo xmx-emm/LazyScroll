@@ -19,6 +19,7 @@ class CommandRouter(private val ctx: ControlContext) {
     private val shareMode = SharePanelHandler()
     private val feedMode = FeedScrollHandler()
     private val detailMode = DetailModeHandler()
+    private val coinMode = CoinDialogHandler()
 
     private var lastModeKey: String? = null
     private var lastModeText: String? = null
@@ -43,6 +44,7 @@ class CommandRouter(private val ctx: ControlContext) {
     }
 
     fun handlerFor(page: PageContext): ModeHandler = when {
+        page.tag == PageDetector.TAG_COIN_DIALOG -> coinMode
         page.state == PageState.COMMENT_PANEL -> commentMode
         page.state == PageState.SHARE_PANEL -> shareMode
         page.tag == PageDetector.TAG_BILI_DETAIL -> detailMode
@@ -58,6 +60,7 @@ class CommandRouter(private val ctx: ControlContext) {
             lastModeKey = key
             commentMode.reset()
             shareMode.reset()
+            coinMode.reset()
             gridMode.reset()
             ctx.overlays.clearHighlight()
             if (page.isShortVideoApp && page.layout != PageLayout.UNKNOWN) {

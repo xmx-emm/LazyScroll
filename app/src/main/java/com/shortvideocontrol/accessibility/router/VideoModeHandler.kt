@@ -7,6 +7,7 @@ import com.shortvideocontrol.accessibility.NodeUtils
 import com.shortvideocontrol.accessibility.PageContext
 import com.shortvideocontrol.accessibility.PageDetector
 import com.shortvideocontrol.accessibility.RailScanner
+import com.shortvideocontrol.accessibility.VideoApp
 import com.shortvideocontrol.accessibility.executor.GestureCoordinateMapper
 
 /**
@@ -28,6 +29,7 @@ class VideoModeHandler : ModeHandler {
             GamepadCommand.COLLECT -> tapRailButton(GamepadCommand.COLLECT, page, ctx, "收藏")
             GamepadCommand.FOLLOW -> tapRailButton(GamepadCommand.FOLLOW, page, ctx, "关注")
             GamepadCommand.SHARE -> tapRailButton(GamepadCommand.SHARE, page, ctx, "分享")
+            GamepadCommand.COIN -> openCoinDialog(page, ctx)
             GamepadCommand.NAV_LEFT, GamepadCommand.NAV_RIGHT -> false
         }
     }
@@ -53,6 +55,13 @@ class VideoModeHandler : ModeHandler {
         val x = ctx.screen.left + ctx.screen.width() * 0.5f
         val y = ctx.screen.top + ctx.screen.height() * 0.42f
         return ctx.gestures.tap(x, y)
+    }
+
+    private fun openCoinDialog(page: PageContext, ctx: ControlContext): Boolean {
+        if (page.app != VideoApp.BILIBILI) return false
+        val coin = ctx.gestures.root?.let { RailScanner.scan(it, ctx.screen).coin }
+        if (coin == null || !NodeUtils.clickNode(coin.node)) ctx.showFeedback("未找到投币按钮", isError = true)
+        return true
     }
 
     private fun performLike(page: PageContext, ctx: ControlContext): Boolean {
@@ -113,7 +122,8 @@ class VideoModeHandler : ModeHandler {
             }
         }
         // 3) 默认坐标兜底（关注按钮位置不固定，不做坐标兜底避免误点）
-        if (command != GamepadCommand.FOLLOW && PageDetector.hasStandardRail(page)) {
+        // 抖音的按钮都带文字，认不出说明这一条布局不同，按估算位置点会点到别的按钮
+        if (command != GamepadCommand.FOLLOW && PageDetector.hasStandardRail(page) && page.app != VideoApp.DOUYIN) {
             val def = DefaultTapPositions.get(command)
             if (def != null) {
                 val ok = tapNormalized(def.x, def.y, ctx)
@@ -125,7 +135,7 @@ class VideoModeHandler : ModeHandler {
         }
         ctx.showFeedback(
             if (command == GamepadCommand.FOLLOW) "没有关注按钮，可能已关注"
-            else if (!PageDetector.hasStandardRail(page)) "这一条没有「$feedbackText」按钮"
+            else if (!PageDetector.hasStandardRail(page) || page.app == VideoApp.DOUYIN) "这一条没有「$feedbackText」按钮"
             else "未找到「$feedbackText」按钮，可在通知栏进入位置校准",
             isError = true,
         )

@@ -20,6 +20,9 @@ object PageDetector {
     /** 抖音视频流里的直播预览：整屏一条，没有右侧按钮栏，点一下会进直播间 */
     const val TAG_LIVE_PREVIEW = "live_preview"
 
+    /** B站投币窗口 */
+    const val TAG_COIN_DIALOG = "coin_dialog"
+
     /** 右侧按钮不全或位置不同的视频（如抖音限时日常）：只能点识别到的按钮 */
     const val TAG_PARTIAL_RAIL = "partial_rail"
 
@@ -46,6 +49,10 @@ object PageDetector {
                 tag = TAG_CONSENT,
                 actionBounds = consentBounds,
             )
+        }
+
+        if (app == VideoApp.BILIBILI && CoinDialogScanner.detect(root) != null) {
+            return PageContext(app, PageLayout.UNKNOWN, packageName, "投币", tag = TAG_COIN_DIALOG)
         }
 
         // 分享面板可能由系统窗口承载；识别到后优先锁定分享模式，

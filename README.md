@@ -83,6 +83,7 @@
 | L2 / R2 / 右摇杆 | 上/下个视频 | 快速翻页 | 快速滚动 |
 | Start / 左摇杆按下 | 暂停/播放 | - | - |
 | Select | 分享 | - | - |
+| 按下右摇杆（R3） | 投币（仅 B站） | - | - |
 
 <img src="docs/images/main-keymap.png" width="260" align="right" alt="手柄与键位">
 

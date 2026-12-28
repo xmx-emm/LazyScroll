@@ -107,12 +107,26 @@ object ControllerGuide {
                 Placement.BUTTON_OR_PANEL,
             ),
         )
+        ControllerLegend.Mode.SHARE_PICK -> listOf(
+            ActionSpec(listOf(
+                    GamepadCommand.NAV_UP, GamepadCommand.NAV_DOWN,
+                    GamepadCommand.NAV_LEFT, GamepadCommand.NAV_RIGHT,
+                ), "选择"),
+            ActionSpec(listOf(GamepadCommand.CONFIRM), "确定"),
+            ActionSpec(listOf(GamepadCommand.BACK), "关闭", Placement.BUTTON_OR_PANEL),
+        )
+        ControllerLegend.Mode.COIN -> listOf(
+            ActionSpec(listOf(GamepadCommand.NAV_LEFT, GamepadCommand.NAV_RIGHT), "选数量"),
+            ActionSpec(listOf(GamepadCommand.CONFIRM), "投币"),
+            ActionSpec(listOf(GamepadCommand.BACK), "取消"),
+        )
         ControllerLegend.Mode.DETAIL -> listOf(
             ActionSpec(listOf(GamepadCommand.NAV_UP, GamepadCommand.NAV_DOWN), "滚动"),
             ActionSpec(listOf(GamepadCommand.CONFIRM, GamepadCommand.PLAY_PAUSE), "暂停"),
             ActionSpec(listOf(GamepadCommand.BACK), "返回"),
             ActionSpec(listOf(GamepadCommand.LIKE), "点赞", Placement.BUTTON),
             ActionSpec(listOf(GamepadCommand.COLLECT), "收藏", Placement.BUTTON),
+            ActionSpec(listOf(GamepadCommand.COIN), "投币", Placement.BUTTON),
             ActionSpec(listOf(GamepadCommand.FOLLOW), "关注", Placement.BUTTON),
             ActionSpec(listOf(GamepadCommand.SHARE), "分享", Placement.BUTTON),
             ActionSpec(listOf(GamepadCommand.OPEN_COMMENTS), "评论", Placement.BUTTON),
@@ -125,6 +139,7 @@ object ControllerGuide {
             ActionSpec(listOf(GamepadCommand.OPEN_COMMENTS), "评论", Placement.BUTTON),
             ActionSpec(listOf(GamepadCommand.FOLLOW), "关注", Placement.BUTTON),
             ActionSpec(listOf(GamepadCommand.COLLECT), "收藏", Placement.BUTTON),
+            ActionSpec(listOf(GamepadCommand.COIN), "投币", Placement.BUTTON),
             ActionSpec(listOf(GamepadCommand.SHARE), "分享", Placement.BUTTON),
         )
         ControllerLegend.Mode.GRID -> listOf(

@@ -916,12 +916,14 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
                 if (effectiveKeyCode == KeyEvent.KEYCODE_BUTTON_THUMBR && event.repeatCount == 0) {
                     handler.postDelayed(dumpRunnable, 800L)
                 }
-                handleKeyDown(effectiveKeyCode, event, pkg)
+                // 右摇杆长按是采集页面结构，短按的指令等抬起时再执行
+                if (effectiveKeyCode != KeyEvent.KEYCODE_BUTTON_THUMBR) handleKeyDown(effectiveKeyCode, event, pkg)
             }
             KeyEvent.ACTION_UP -> {
                 customConsumedKeys.remove(effectiveKeyCode)
                 if (effectiveKeyCode == KeyEvent.KEYCODE_BUTTON_THUMBR) {
                     handler.removeCallbacks(dumpRunnable)
+                    if (event.eventTime - event.downTime < 800L) dispatchKeyAction(effectiveKeyCode, pkg, isRepeat = false)
                 }
             }
         }
@@ -1032,7 +1034,9 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
     /** 指令会改变界面内容，执行后主动核对，不必等宿主的内容事件 */
     private fun refreshAfter(command: GamepadCommand, epoch: Long) {
         lastCommandDoneAt = android.os.SystemClock.uptimeMillis()
-        if (command != GamepadCommand.OPEN_COMMENTS && command != GamepadCommand.SHARE) {
+        if (command != GamepadCommand.OPEN_COMMENTS && command != GamepadCommand.SHARE &&
+            command != GamepadCommand.COIN
+        ) {
             schedulePageRefreshBounded(if (command.repeatable) 600L else 350L, minScanGapMs())
             return
         }

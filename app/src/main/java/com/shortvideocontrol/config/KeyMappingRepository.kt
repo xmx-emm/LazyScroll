@@ -41,7 +41,9 @@ class KeyMappingRepository(context: Context) {
                 val name = json.optString(key, "")
                 GamepadCommand.entries.find { it.name == name }?.let { map[keyCode] = it }
             }
-            map.ifEmpty { getDefaultMappings() }
+            // 投币是后加的指令：旧配置里没有它，R3 也空着时补上；用户改过之后不再补
+            if (map.isNotEmpty() && !prefs.getBoolean(KEY_COIN_SEEDED, false)) withCoinKey(map)
+            else map.ifEmpty { getDefaultMappings() }
         } catch (_: Exception) {
             getDefaultMappings()
         }
@@ -52,7 +54,10 @@ class KeyMappingRepository(context: Context) {
         val json = JSONObject()
         snapshot.forEach { (keyCode, command) -> json.put(keyCode.toString(), command.name) }
         val serialized = json.toString()
-        prefs.edit { putString(KEY_MAPPINGS, serialized) }
+        prefs.edit {
+            putString(KEY_MAPPINGS, serialized)
+            putBoolean(KEY_COIN_SEEDED, true)
+        }
         cache = KeyMappingCacheEntry(serialized, snapshot)
     }
 
@@ -93,6 +98,7 @@ class KeyMappingRepository(context: Context) {
         KeyEvent.KEYCODE_BUTTON_START to GamepadCommand.PLAY_PAUSE,
         KeyEvent.KEYCODE_BUTTON_SELECT to GamepadCommand.SHARE,
         KeyEvent.KEYCODE_BUTTON_THUMBL to GamepadCommand.PLAY_PAUSE,
+        KeyEvent.KEYCODE_BUTTON_THUMBR to GamepadCommand.COIN,
 
         // 部分第三方手柄使用数字键码
         KeyEvent.KEYCODE_BUTTON_1 to GamepadCommand.CONFIRM,
@@ -104,6 +110,11 @@ class KeyMappingRepository(context: Context) {
 
         // v2: 值由 VideoAction 改为 GamepadCommand，换 key 使旧数据自然失效
         private const val KEY_MAPPINGS = "mappings_v2"
+        private const val KEY_COIN_SEEDED = "coin_seeded"
+
+        internal fun withCoinKey(map: Map<Int, GamepadCommand>): Map<Int, GamepadCommand> =
+            if (GamepadCommand.COIN in map.values || KeyEvent.KEYCODE_BUTTON_THUMBR in map) map
+            else map + (KeyEvent.KEYCODE_BUTTON_THUMBR to GamepadCommand.COIN)
     }
 }
 

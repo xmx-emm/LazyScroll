@@ -23,6 +23,7 @@ class DetailModeHandler : ModeHandler {
             GamepadCommand.LIKE -> clickLabeledButton(ctx, listOf("点赞", "已点赞"), "点赞")
             GamepadCommand.COLLECT -> clickLabeledButton(ctx, listOf("收藏", "已收藏"), "收藏")
             GamepadCommand.SHARE -> clickLabeledButton(ctx, listOf("分享", "转发"), "分享")
+            GamepadCommand.COIN -> openCoinDialog(ctx)
             GamepadCommand.OPEN_COMMENTS -> openCommentTab(ctx)
             GamepadCommand.FOLLOW -> clickLabeledButton(ctx, listOf("关注", "+ 关注", "＋关注"), "关注")
             GamepadCommand.NAV_LEFT, GamepadCommand.NAV_RIGHT -> false
@@ -71,6 +72,15 @@ class DetailModeHandler : ModeHandler {
         }
         val ok = NodeUtils.clickNode(target.node)
         ctx.showFeedback(if (ok) feedbackText else "「$feedbackText」按钮点击失败", isError = !ok)
+        return true
+    }
+
+    private fun openCoinDialog(ctx: ControlContext): Boolean {
+        val root = ctx.gestures.root ?: return false
+        val coin = NodeUtils.findFirst(root) { it.viewId == "frame_coin" && !it.bounds.isEmpty }
+        if (coin == null || !NodeUtils.clickNode(coin.node)) {
+            ctx.showFeedback("未找到投币按钮，先切到「简介」", isError = true)
+        }
         return true
     }
 

@@ -6,6 +6,7 @@ import com.shortvideocontrol.accessibility.PageContext
 import com.shortvideocontrol.accessibility.PageDetector
 import com.shortvideocontrol.accessibility.PageLayout
 import com.shortvideocontrol.accessibility.PageState
+import com.shortvideocontrol.accessibility.VideoApp
 
 /**
  * 游戏式屏幕键位提示：按当前页面模式，把已绑定按键收成短标签。
@@ -19,6 +20,8 @@ object ControllerLegend {
         CONSENT,
         COMMENT,
         SHARE,
+        SHARE_PICK,
+        COIN,
         DETAIL,
         VIDEO,
         GRID,
@@ -30,7 +33,8 @@ object ControllerLegend {
         return when {
             page.tag == PageDetector.TAG_CONSENT -> Mode.CONSENT
             page.state == PageState.COMMENT_PANEL -> Mode.COMMENT
-            page.state == PageState.SHARE_PANEL -> Mode.SHARE
+            page.state == PageState.SHARE_PANEL -> if (page.app == VideoApp.DOUYIN) Mode.SHARE_PICK else Mode.SHARE
+            page.tag == PageDetector.TAG_COIN_DIALOG -> Mode.COIN
             page.tag == PageDetector.TAG_BILI_DETAIL -> Mode.DETAIL
             page.layout == PageLayout.VERTICAL_VIDEO -> Mode.VIDEO
             page.layout == PageLayout.WATERFALL_FEED -> Mode.GRID
@@ -93,11 +97,22 @@ object ControllerLegend {
                 add(GamepadCommand.BACK, "关闭分享")
                 add(GamepadCommand.SHARE, "关闭分享")
             }
+            Mode.SHARE_PICK -> {
+                addNav("选择", includeHorizontal = true)
+                add(GamepadCommand.CONFIRM, "确定")
+                add(GamepadCommand.BACK, "关闭分享")
+            }
+            Mode.COIN -> {
+                addNav("选数量", includeHorizontal = true)
+                add(GamepadCommand.CONFIRM, "投币")
+                add(GamepadCommand.BACK, "取消")
+            }
             Mode.DETAIL -> {
                 addNav("滚动页面", includeHorizontal = false)
                 add(GamepadCommand.CONFIRM, "播放/暂停")
                 add(GamepadCommand.LIKE, "点赞")
                 add(GamepadCommand.COLLECT, "收藏")
+                add(GamepadCommand.COIN, "投币")
                 add(GamepadCommand.FOLLOW, "关注")
                 add(GamepadCommand.SHARE, "分享")
                 add(GamepadCommand.OPEN_COMMENTS, "打开评论")
@@ -161,6 +176,7 @@ object ControllerLegend {
         add(GamepadCommand.FOLLOW, "关注")
         add(GamepadCommand.COLLECT, "收藏")
         add(GamepadCommand.SHARE, "分享")
+        add(GamepadCommand.COIN, "投币")
 
         val fastCodes = buildList {
             addAll(byCommand[GamepadCommand.FAST_SCROLL_UP].orEmpty())

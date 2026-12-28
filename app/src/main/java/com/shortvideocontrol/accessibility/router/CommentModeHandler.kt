@@ -5,6 +5,7 @@ import com.shortvideocontrol.accessibility.CommentScanner
 import com.shortvideocontrol.accessibility.GamepadCommand
 import com.shortvideocontrol.accessibility.NodeUtils
 import com.shortvideocontrol.accessibility.PageContext
+import com.shortvideocontrol.accessibility.PageDetector
 import com.shortvideocontrol.accessibility.nav.CommentNavigator
 
 /**
@@ -27,11 +28,26 @@ class CommentModeHandler : ModeHandler {
             GamepadCommand.FAST_SCROLL_UP -> navigator.fastScroll(-1, page, ctx)
             GamepadCommand.CONFIRM -> navigator.confirmSelected(page, ctx)
             GamepadCommand.LIKE -> navigator.likeSelected(page, ctx)
-            GamepadCommand.BACK, GamepadCommand.OPEN_COMMENTS -> closePanel(page, ctx)
+            GamepadCommand.OPEN_COMMENTS -> backToDetailIntro(page, ctx) || closePanel(page, ctx)
+            GamepadCommand.BACK -> closePanel(page, ctx)
             GamepadCommand.NAV_LEFT, GamepadCommand.NAV_RIGHT,
             GamepadCommand.PLAY_PAUSE, GamepadCommand.COLLECT,
-            GamepadCommand.FOLLOW, GamepadCommand.SHARE -> false
+            GamepadCommand.FOLLOW, GamepadCommand.SHARE, GamepadCommand.COIN -> false
         }
+    }
+
+    /** B站横屏详情页的评论是一个标签页，返回会直接退出视频，所以 Y 切回「简介」 */
+    private fun backToDetailIntro(page: PageContext, ctx: ControlContext): Boolean {
+        if (page.tag != PageDetector.TAG_BILI_DETAIL) return false
+        val root = ctx.gestures.root ?: return false
+        // 竖屏视频的评论是半屏面板，按返回就能关掉
+        if (NodeUtils.findFirst(root) { it.viewId == "story_bottom_tab_layout" } != null) return false
+        val intro = NodeUtils.findFirst(root) { it.text == "简介" && !it.bounds.isEmpty } ?: return false
+        if (!NodeUtils.clickNode(intro.node)) return false
+        ctx.overlays.clearHighlight()
+        navigator.reset()
+        ctx.invalidatePageCache()
+        return true
     }
 
     private fun closePanel(page: PageContext, ctx: ControlContext): Boolean {

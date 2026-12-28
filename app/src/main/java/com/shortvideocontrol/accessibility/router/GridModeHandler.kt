@@ -43,7 +43,7 @@ class GridModeHandler : ModeHandler {
             }
             GamepadCommand.LIKE, GamepadCommand.OPEN_COMMENTS,
             GamepadCommand.COLLECT, GamepadCommand.FOLLOW,
-            GamepadCommand.SHARE, GamepadCommand.PLAY_PAUSE -> false
+            GamepadCommand.SHARE, GamepadCommand.PLAY_PAUSE, GamepadCommand.COIN -> false
         }
     }
 }

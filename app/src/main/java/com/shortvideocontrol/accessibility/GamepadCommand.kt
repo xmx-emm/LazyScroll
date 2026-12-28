@@ -25,6 +25,7 @@ enum class GamepadCommand(val displayName: String, val hint: String) {
     COLLECT("收藏", "收藏当前视频"),
     FOLLOW("关注", "关注当前作者"),
     SHARE("分享", "打开分享面板"),
+    COIN("投币", "B站：打开投币窗口，选好数量再确认"),
     PLAY_PAUSE("暂停/播放", "点击屏幕中央"),
     FAST_SCROLL_UP("快速上翻", "评论区/列表整屏上滚"),
     FAST_SCROLL_DOWN("快速下翻", "评论区/列表整屏下滚"),
