@@ -30,7 +30,7 @@ class CoinDialogHandler : ModeHandler {
                 ctx.gestures.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
                 ctx.invalidatePageCache()
             }
-            else -> ctx.showFeedback("左右键选数量，A 投币，B 取消")
+            else -> ctx.showFeedback("左右键选数量，${ctx.keyLabel(GamepadCommand.CONFIRM)} 投币，${ctx.keyLabel(GamepadCommand.BACK)} 取消")
         }
         return true
     }
@@ -48,7 +48,7 @@ class CoinDialogHandler : ModeHandler {
         }
         chosen = count
         ctx.overlays.highlight(option.bounds, HighlightStyle.COMMENT)
-        ctx.showFeedback("$count 枚，按 A 投出")
+        ctx.showFeedback("$count 枚，按 ${ctx.keyLabel(GamepadCommand.CONFIRM)} 投出")
     }
 
     private fun pay(ctx: ControlContext) {

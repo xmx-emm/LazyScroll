@@ -16,9 +16,8 @@ import com.shortvideocontrol.config.GamepadDeviceRepository
 import com.shortvideocontrol.config.KeyCodeNames
 import com.shortvideocontrol.config.KeyMappingRepository
 import com.shortvideocontrol.databinding.ActivityGamepadBinding
-import com.shortvideocontrol.input.AxisInputInterpreter
+import com.shortvideocontrol.input.GamepadKeys
 import com.shortvideocontrol.util.GamepadScanner
-import com.shortvideocontrol.util.GamepadUtils
 
 /** 手柄与键位：选择手柄、按键测试、当前键位与手柄相关开关 */
 class GamepadActivity : AppCompatActivity() {
@@ -27,9 +26,9 @@ class GamepadActivity : AppCompatActivity() {
     private lateinit var deviceRepository: GamepadDeviceRepository
     private lateinit var keyMappingRepository: KeyMappingRepository
     private val inputDeviceListener = object : InputManager.InputDeviceListener {
-        override fun onInputDeviceAdded(deviceId: Int) = refreshGamepadList()
-        override fun onInputDeviceChanged(deviceId: Int) = refreshGamepadList()
-        override fun onInputDeviceRemoved(deviceId: Int) = refreshGamepadList()
+        override fun onInputDeviceAdded(deviceId: Int) = onGamepadsChanged()
+        override fun onInputDeviceChanged(deviceId: Int) = onGamepadsChanged()
+        override fun onInputDeviceRemoved(deviceId: Int) = onGamepadsChanged()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,6 +51,7 @@ class GamepadActivity : AppCompatActivity() {
         binding.switchComboPause.isChecked = ControlPreferences.isComboPauseEnabled(this)
         binding.switchJoyconSideways.setOnCheckedChangeListener { _, checked ->
             ControlPreferences.setJoyconSidewaysEnabled(this, checked)
+            updateKeymapSummary()
         }
         binding.switchComboPause.setOnCheckedChangeListener { _, checked ->
             ControlPreferences.setComboPauseEnabled(this, checked)
@@ -84,19 +84,9 @@ class GamepadActivity : AppCompatActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) {
             val device = event.device
-            if (device != null && GamepadUtils.isUsableGamepadKey(
-                    keyCode = event.keyCode,
-                    deviceId = event.deviceId,
-                    isVirtual = device.isVirtual,
-                    sources = device.sources,
-                )
-            ) {
-                val keyCode = AxisInputInterpreter.effectiveDpadKeyCode(
-                    keyCode = event.keyCode,
-                    deviceName = device.name,
-                    sidewaysGrip = ControlPreferences.isJoyconSidewaysEnabled(this),
-                )
-                val name = KeyCodeNames.getName(keyCode)
+            val keyCode = GamepadKeys.effectiveKeyCode(this, event)
+            if (device != null && keyCode != null) {
+                val name = KeyCodeNames.getName(keyCode, GamepadKeys.labelStyle(this, device))
                 val command = keyMappingRepository.getMappings()[keyCode]
                 binding.tvKeyTest.text = if (command == null) {
                     getString(R.string.key_test_result, name)
@@ -111,21 +101,30 @@ class GamepadActivity : AppCompatActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    private fun onGamepadsChanged() {
+        refreshGamepadList()
+        updateKeymapSummary()
+    }
+
     private fun updateKeymapSummary() {
         val mappings = keyMappingRepository.getMappings()
+        val style = GamepadKeys.connectedLabelStyle(this)
         fun keysFor(command: GamepadCommand): String {
-            val names = mappings.filterValues { it == command }.keys
-                .joinToString("/") { KeyCodeNames.getName(it).substringBefore("/") }
-            return names.ifEmpty { "未绑定" }
+            val codes = mappings.filterValues { it == command }.keys
+            if (codes.isEmpty()) return "未绑定"
+            // 手柄上没有的按键不列出来
+            return codes.filter { style.printed(it) != "" }
+                .joinToString("/") { KeyCodeNames.getName(it, style).substringBefore("/") }
+                .ifEmpty { "（此手柄无对应按键）" }
         }
         val lines = listOf(
-            "方向键·左摇杆　切视频 / 选卡片 / 翻评论",
+            "${if (style.isSingleJoyCon) "摇杆" else "方向键·左摇杆"}　切视频 / 选卡片 / 翻评论",
             "${keysFor(GamepadCommand.CONFIRM)}　确认：打开卡片 / 展开回复 / 暂停",
             "${keysFor(GamepadCommand.BACK)}　返回 / 关闭评论区",
             "${keysFor(GamepadCommand.LIKE)}　点赞（视频或选中评论）",
             "${keysFor(GamepadCommand.OPEN_COMMENTS)}　打开/关闭评论区",
             "${keysFor(GamepadCommand.COLLECT)}　收藏　　${keysFor(GamepadCommand.FOLLOW)}　关注",
-            "${keysFor(GamepadCommand.SHARE)}　分享　　右摇杆　快速滚动",
+            "${keysFor(GamepadCommand.SHARE)}　分享" + if (style.isSingleJoyCon) "" else "　　右摇杆　快速滚动",
         )
         binding.tvKeymapSummary.text = lines.joinToString("\n")
     }

@@ -18,15 +18,13 @@ import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import com.shortvideocontrol.config.ControlPreferences
 import com.shortvideocontrol.config.KeyCodeNames
 import com.shortvideocontrol.config.KeyMappingRepository
 import com.shortvideocontrol.databinding.ActivityOnboardingBinding
 import com.shortvideocontrol.databinding.ItemAppLaunchBinding
-import com.shortvideocontrol.input.AxisInputInterpreter
+import com.shortvideocontrol.input.GamepadKeys
 import com.shortvideocontrol.util.AccessibilityServiceStatus
 import com.shortvideocontrol.util.GamepadScanner
-import com.shortvideocontrol.util.GamepadUtils
 import com.shortvideocontrol.util.OnboardingFlow
 import com.shortvideocontrol.util.OnboardingFlow.Page
 import com.shortvideocontrol.util.SetupEnvironment
@@ -303,20 +301,10 @@ class OnboardingActivity : AppCompatActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (pages[index] == Page.GAMEPAD && event.action == KeyEvent.ACTION_DOWN) {
             val device = event.device
-            if (device != null && GamepadUtils.isUsableGamepadKey(
-                    keyCode = event.keyCode,
-                    deviceId = event.deviceId,
-                    isVirtual = device.isVirtual,
-                    sources = device.sources,
-                )
-            ) {
-                val keyCode = AxisInputInterpreter.effectiveDpadKeyCode(
-                    keyCode = event.keyCode,
-                    deviceName = device.name,
-                    sidewaysGrip = ControlPreferences.isJoyconSidewaysEnabled(this),
-                )
+            val keyCode = GamepadKeys.effectiveKeyCode(this, event)
+            if (device != null && keyCode != null) {
                 val command = keyMappingRepository.getMappings()[keyCode]
-                val name = KeyCodeNames.getName(keyCode)
+                val name = KeyCodeNames.getName(keyCode, GamepadKeys.labelStyle(this, device))
                 binding.tvKeyTest.text = if (command == null) {
                     getString(R.string.key_test_result, name)
                 } else {

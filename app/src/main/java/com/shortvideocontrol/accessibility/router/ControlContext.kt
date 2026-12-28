@@ -3,6 +3,7 @@ package com.shortvideocontrol.accessibility.router
 import android.content.Context
 import android.graphics.Rect
 import android.os.Handler
+import com.shortvideocontrol.accessibility.GamepadCommand
 import com.shortvideocontrol.accessibility.PageContext
 import com.shortvideocontrol.accessibility.executor.GestureProvider
 import com.shortvideocontrol.accessibility.overlay.OverlayController
@@ -29,4 +30,7 @@ interface ControlContext {
 
     /** HUD 操作反馈 */
     fun showFeedback(text: String, isError: Boolean = false)
+
+    /** 指令当前绑定的按键，按用户手里那只手柄的印字显示 */
+    fun keyLabel(command: GamepadCommand): String
 }

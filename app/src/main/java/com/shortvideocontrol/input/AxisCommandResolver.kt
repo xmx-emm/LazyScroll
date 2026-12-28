@@ -12,7 +12,7 @@ import kotlin.math.abs
  * 摇杆/十字键轴事件 → 手柄指令
  * 左摇杆与 HAT（十字键轴形式）→ 方向导航；右摇杆纵向 → 快速滚动
  * 带迟滞（按下 0.55 / 释放 0.35）与按住自动连发
- * 支持 JoyCon 握持补偿：HAT 原生对齐横握；竖握时对左摇杆/HAT 轴做 90° 旋转
+ * 支持 JoyCon 握持补偿：按上报方式和握法决定左摇杆/HAT 轴是否旋转 90°
  */
 class AxisCommandResolver(
     private val appContext: Context,
@@ -105,11 +105,13 @@ class AxisCommandResolver(
             return
         }
 
-        // 左摇杆 + HAT（十字键）
-        var lx = pickAxis(event, MotionEvent.AXIS_X, MotionEvent.AXIS_HAT_X)
-        var ly = pickAxis(event, MotionEvent.AXIS_Y, MotionEvent.AXIS_HAT_Y)
+        // 左摇杆 + HAT（十字键）；单只右 Joy-Con 用它唯一的摇杆
+        val layout = PadLayout.of(device)
+        val rightStick = layout.navigatesWithRightStick
+        var lx = pickAxis(event, if (rightStick) MotionEvent.AXIS_RX else MotionEvent.AXIS_X, MotionEvent.AXIS_HAT_X)
+        var ly = pickAxis(event, if (rightStick) MotionEvent.AXIS_RY else MotionEvent.AXIS_Y, MotionEvent.AXIS_HAT_Y)
 
-        // HAT 原生对齐横握；竖握（开关关闭）才旋转 90°。右摇杆快速滚动不受影响。
+        // 单只 JoyCon 按握法补偿方向（见 AxisInputInterpreter）。右摇杆快速滚动不受影响。
         val rotated = AxisInputInterpreter.effectiveNavigationAxes(
             lx,
             ly,
@@ -124,10 +126,11 @@ class AxisCommandResolver(
         navGroup.update(event.deviceId, navCommand, navStrength)
 
         // 右摇杆纵向（不同手柄可能报 RZ 或 RY）
-        val rz = event.getAxisValue(MotionEvent.AXIS_RZ)
-        val ry = event.getAxisValue(MotionEvent.AXIS_RY)
-        val rv = AxisInputInterpreter.strongerAxis(rz, ry)
-        val fastCommand = AxisInputInterpreter.fastScrollCommand(rz, ry, RELEASE)
+        val rv = layout.rightStickY(
+            rz = event.getAxisValue(MotionEvent.AXIS_RZ),
+            ry = event.getAxisValue(MotionEvent.AXIS_RY),
+        )
+        val fastCommand = AxisInputInterpreter.fastScrollCommand(rv, RELEASE)
         fastGroup.update(event.deviceId, fastCommand, abs(rv))
     }
 

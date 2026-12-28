@@ -44,5 +44,7 @@ object KeyCodeNames {
         KeyEvent.KEYCODE_BUTTON_16 to "按钮 16",
     )
 
-    fun getName(keyCode: Int): String = names[keyCode] ?: "键码 $keyCode"
+    fun getName(keyCode: Int, style: KeyLabelStyle = KeyLabelStyle.STANDARD): String =
+        style.printed(keyCode)?.takeIf { it.isNotEmpty() }?.let { "$it 键" }
+            ?: names[keyCode] ?: "键码 $keyCode"
 }

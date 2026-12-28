@@ -33,7 +33,7 @@
 
 用蓝牙配对手柄，或通过 USB/OTG 插上有线手柄。在引导页或主界面「手柄与键位」里按任意键，能看到按键名称就说明连上了。
 
-> Xbox、PlayStation、Switch Pro / JoyCon、8BitDo、北通、飞智、盖世小鸡等手柄都能用。Switch 系手柄可在「修改键位 → 预设方案」一键交换 A/B、X/Y。
+> Xbox、PlayStation、Switch Pro / JoyCon、8BitDo、北通、飞智、盖世小鸡等手柄都能用。屏幕提示会按手里的手柄显示对应印字。单只左 Joy-Con 没有 ABXY，用摇杆管方向，▼▶▲◀ 分别是确认、返回、点赞、评论。Switch 系手柄可在「修改键位 → 预设方案」一键交换 A/B、X/Y。
 
 ### 第 2 步：开启无障碍服务（必做）
 

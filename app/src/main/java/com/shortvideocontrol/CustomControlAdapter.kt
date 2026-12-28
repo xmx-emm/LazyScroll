@@ -8,6 +8,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.shortvideocontrol.config.CustomControlPoint
 import com.shortvideocontrol.config.KeyCodeNames
 import com.shortvideocontrol.databinding.ItemCustomControlBinding
+import com.shortvideocontrol.input.GamepadKeys
 
 class CustomControlAdapter(
     private val onDelete: (CustomControlPoint) -> Unit,
@@ -28,7 +29,7 @@ class CustomControlAdapter(
         fun bind(cp: CustomControlPoint) {
             val context = binding.root.context
             binding.tvName.text = cp.name
-            val keyName = cp.boundKeyCode?.let { KeyCodeNames.getName(it) }
+            val keyName = cp.boundKeyCode?.let { KeyCodeNames.getName(it, GamepadKeys.connectedLabelStyle(context)) }
                 ?: context.getString(R.string.not_bound)
             val scope = if (cp.appPackage == "*") {
                 context.getString(R.string.custom_control_global_label)

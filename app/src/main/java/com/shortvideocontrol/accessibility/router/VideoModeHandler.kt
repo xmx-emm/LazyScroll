@@ -67,7 +67,7 @@ class VideoModeHandler : ModeHandler {
     private fun performLike(page: PageContext, ctx: ControlContext): Boolean {
         if (page.tag == PageDetector.TAG_LIVE_PREVIEW) {
             // 直播预览上双击会直接进直播间
-            ctx.showFeedback("直播预览不能点赞，按 A 进直播间", isError = true)
+            ctx.showFeedback("直播预览不能点赞，按 ${ctx.keyLabel(GamepadCommand.CONFIRM)} 进直播间", isError = true)
             return true
         }
         // 1) 自定义位置

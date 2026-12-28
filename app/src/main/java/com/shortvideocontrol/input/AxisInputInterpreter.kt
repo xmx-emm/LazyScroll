@@ -56,6 +56,21 @@ internal object AxisInputInterpreter {
         }
     }
 
+    /** 任天堂内核驱动的命名（Nintendo Switch Left Joy-Con），按竖握方向上报真实摇杆轴 */
+    fun isUprightJoyCon(deviceName: String?): Boolean =
+        UPRIGHT_MARKER.containsMatchIn(deviceName.orEmpty().lowercase(Locale.ROOT))
+
+    /** 当前握法下需要的补偿：HAT 上报对齐横握，竖握才转；内核驱动上报对齐竖握，横握才反向转 */
+    private fun gripRotation(deviceName: String?, sidewaysGrip: Boolean): SidewaysRotation {
+        val side = sidewaysRotationFor(deviceName)
+        return when {
+            !isUprightJoyCon(deviceName) -> if (sidewaysGrip) SidewaysRotation.NONE else side
+            !sidewaysGrip -> SidewaysRotation.NONE
+            side == SidewaysRotation.LEFT -> SidewaysRotation.RIGHT
+            else -> SidewaysRotation.LEFT
+        }
+    }
+
     fun rotateNavigationAxes(
         x: Float,
         y: Float,
@@ -67,7 +82,7 @@ internal object AxisInputInterpreter {
     }
 
     /**
-     * 单只 JoyCon 的摇杆以 HAT 方向帽上报，系统将其合成 DPAD 按键而不是模拟轴
+     * 没有任天堂内核驱动时，单只 JoyCon 的摇杆以 HAT 方向帽上报，系统将其合成 DPAD 按键而不是模拟轴
      * （小米 8 getevent：Joy-Con (L) = ABS_HAT0X/Y）。
      *
      * 真机结论：HAT 原生坐标系对齐**横握**（SL/SR 朝上时用户上下 = DPAD 上下）。
@@ -79,8 +94,7 @@ internal object AxisInputInterpreter {
         deviceName: String?,
         sidewaysGrip: Boolean,
     ): AxisVector {
-        if (sidewaysGrip) return AxisVector(x, y)
-        return rotateNavigationAxes(x, y, sidewaysRotationFor(deviceName))
+        return rotateNavigationAxes(x, y, gripRotation(deviceName, sidewaysGrip))
     }
 
     fun effectiveDpadKeyCode(
@@ -88,8 +102,7 @@ internal object AxisInputInterpreter {
         deviceName: String?,
         sidewaysGrip: Boolean,
     ): Int {
-        if (sidewaysGrip) return keyCode
-        return rotateDpadKeyCode(keyCode, sidewaysRotationFor(deviceName))
+        return rotateDpadKeyCode(keyCode, gripRotation(deviceName, sidewaysGrip))
     }
 
     /**
@@ -123,8 +136,10 @@ internal object AxisInputInterpreter {
         }
     }
 
-    fun fastScrollCommand(rz: Float, ry: Float, deadzone: Float): GamepadCommand? {
-        val value = strongerAxis(rz, ry)
+    fun fastScrollCommand(rz: Float, ry: Float, deadzone: Float): GamepadCommand? =
+        fastScrollCommand(strongerAxis(rz, ry), deadzone)
+
+    fun fastScrollCommand(value: Float, deadzone: Float): GamepadCommand? {
         return when {
             abs(value) < deadzone -> null
             value > 0f -> GamepadCommand.FAST_SCROLL_DOWN
@@ -132,5 +147,6 @@ internal object AxisInputInterpreter {
         }
     }
 
+    private val UPRIGHT_MARKER = Regex("\\b(?:left|right) joy-?con\\b")
     private val LEFT_MARKER = Regex("(?:\\(\\s*l\\s*\\)|\\bleft\\b|joy-?con[\\s_-]+l\\b)")
 }

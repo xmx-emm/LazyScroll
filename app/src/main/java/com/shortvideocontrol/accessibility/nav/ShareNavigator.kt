@@ -4,6 +4,7 @@ import android.graphics.Rect
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
+import com.shortvideocontrol.accessibility.GamepadCommand
 import com.shortvideocontrol.accessibility.NodeUtils
 import com.shortvideocontrol.accessibility.NodeUtils.NodeSnapshot
 import com.shortvideocontrol.accessibility.SharePanelScanner
@@ -126,7 +127,7 @@ class ShareNavigator {
             }
             select(send, ctx)
             sendArmedAt = SystemClock.uptimeMillis()
-            ctx.showFeedback("再按 A 发送，按上继续选好友")
+            ctx.showFeedback("再按 ${ctx.keyLabel(GamepadCommand.CONFIRM)} 发送，按上继续选好友")
         }
     }
 

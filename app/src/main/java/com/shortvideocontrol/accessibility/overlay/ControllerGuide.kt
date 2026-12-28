@@ -3,6 +3,7 @@ package com.shortvideocontrol.accessibility.overlay
 import android.graphics.Rect
 import android.view.KeyEvent
 import com.shortvideocontrol.accessibility.GamepadCommand
+import com.shortvideocontrol.config.KeyLabelStyle
 import kotlin.math.roundToInt
 
 /**
@@ -176,6 +177,7 @@ object ControllerGuide {
         anchors: Map<GamepadCommand, Box>,
         extras: List<ExtraAnchor> = emptyList(),
         densityScale: Float = 1f,
+        style: KeyLabelStyle = KeyLabelStyle.STANDARD,
     ): List<Callout> {
         if (screen.isEmpty) return emptyList()
         val scale = safeScale(densityScale)
@@ -183,7 +185,7 @@ object ControllerGuide {
         val onButtons = mutableListOf<Callout>()
         val panel = mutableListOf<Pair<String, String>>()
         for (spec in actionsFor(mode)) {
-            val keys = keysFor(spec.commands, byCommand) ?: continue
+            val keys = keysFor(spec.commands, byCommand, style) ?: continue
             val target = spec.commands.firstNotNullOfOrNull { anchors[it]?.takeIf { box -> !box.isEmpty } }
             when {
                 spec.placement != Placement.PANEL && target != null -> {
@@ -321,10 +323,14 @@ object ControllerGuide {
     fun keysFor(
         commands: List<GamepadCommand>,
         byCommand: Map<GamepadCommand, List<Int>>,
+        style: KeyLabelStyle = KeyLabelStyle.STANDARD,
     ): String? {
+        // 单只 Joy-Con 的方向只能靠摇杆，写箭头会让人去按印着箭头的键
+        if (style.isSingleJoyCon && commands.any { it in NAV_COMMANDS }) return "摇杆"
         val labels = ControllerLegend.preferredLabels(
             commands.flatMap { byCommand[it].orEmpty() },
             limit = Int.MAX_VALUE,
+            style = style,
         )
         return when {
             commands.any { it in NAV_COMMANDS } ->
@@ -335,9 +341,9 @@ object ControllerGuide {
         }
     }
 
-    fun extraKeys(boundKeyCode: Int?): String? {
+    fun extraKeys(boundKeyCode: Int?, style: KeyLabelStyle = KeyLabelStyle.STANDARD): String? {
         val code = boundKeyCode ?: return null
-        return ControllerLegend.compactName(code).takeIf { it.isNotEmpty() }
+        return ControllerLegend.compactName(code, style).takeIf { it.isNotEmpty() }
             ?: KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_")
     }
 
@@ -402,6 +408,6 @@ object ControllerGuide {
     )
     private val FAST_COMMANDS = setOf(GamepadCommand.FAST_SCROLL_UP, GamepadCommand.FAST_SCROLL_DOWN)
     /** 图标很小，长按键名要缩短才不会盖住图标 */
-    private val SHORT_KEYS = mapOf("Select" to "SEL", "Start" to "STA", "Share" to "SHR")
+    private val SHORT_KEYS = mapOf("Select" to "SEL", "Start" to "STA", "Share" to "SHR", "Options" to "OPT")
     private val ARROWS = setOf("↑", "↓", "←", "→")
 }

@@ -12,8 +12,8 @@ import com.shortvideocontrol.config.GamepadBrand
 import com.shortvideocontrol.config.KeyCodeNames
 import com.shortvideocontrol.config.KeyMappingRepository
 import com.shortvideocontrol.databinding.ActivityKeyMappingBinding
+import com.shortvideocontrol.input.GamepadKeys
 import com.shortvideocontrol.util.GamepadScanner
-import com.shortvideocontrol.util.GamepadUtils
 
 /**
  * 键位自定义设置
@@ -114,23 +114,16 @@ class KeyMappingActivity : AppCompatActivity() {
     override fun dispatchKeyEvent(event: KeyEvent?): Boolean {
         if (event?.action == KeyEvent.ACTION_DOWN) {
             if (assigningCommand != null) {
-                if (handleKeyAssign(event.keyCode, event)) return true
-            } else if (highlightMappedCommand(event.keyCode, event)) {
+                if (handleKeyAssign(event)) return true
+            } else if (highlightMappedCommand(event)) {
                 return true
             }
         }
         return super.dispatchKeyEvent(event)
     }
 
-    private fun highlightMappedCommand(keyCode: Int, event: KeyEvent): Boolean {
-        val device = event.device ?: return false
-        if (!GamepadUtils.isUsableGamepadKey(
-                keyCode = keyCode,
-                deviceId = event.deviceId,
-                isVirtual = device.isVirtual,
-                sources = device.sources,
-            )
-        ) return false
+    private fun highlightMappedCommand(event: KeyEvent): Boolean {
+        val keyCode = GamepadKeys.effectiveKeyCode(this, event) ?: return false
         val command = repository.getMappings()[keyCode] ?: return false
         adapter?.setHighlightedCommand(command)
         return true
@@ -143,22 +136,17 @@ class KeyMappingActivity : AppCompatActivity() {
         window.decorView.requestFocus()
     }
 
-    private fun handleKeyAssign(keyCode: Int, event: KeyEvent): Boolean {
+    private fun handleKeyAssign(event: KeyEvent): Boolean {
         val command = assigningCommand ?: return false
         val device = event.device ?: return false
-        if (!GamepadUtils.isUsableGamepadKey(
-                keyCode = keyCode,
-                deviceId = event.deviceId,
-                isVirtual = device.isVirtual,
-                sources = device.sources,
-            )
-        ) return false
+        val keyCode = GamepadKeys.effectiveKeyCode(this, event) ?: return false
 
         repository.setMapping(keyCode, command)
         assigningCommand = null
         adapter?.setAssigningCommand(null)
         adapter?.refresh()
-        Toast.makeText(this, getString(R.string.key_assigned, KeyCodeNames.getName(keyCode)), Toast.LENGTH_SHORT).show()
+        val keyName = KeyCodeNames.getName(keyCode, GamepadKeys.labelStyle(this, device))
+        Toast.makeText(this, getString(R.string.key_assigned, keyName), Toast.LENGTH_SHORT).show()
         return true
     }
 }

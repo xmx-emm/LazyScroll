@@ -11,6 +11,7 @@ import com.shortvideocontrol.accessibility.GamepadCommand
 import com.shortvideocontrol.config.KeyCodeNames
 import com.shortvideocontrol.config.KeyMappingRepository
 import com.shortvideocontrol.databinding.ItemKeyMappingBinding
+import com.shortvideocontrol.input.GamepadKeys
 
 class KeyMappingAdapter(
     private val repository: KeyMappingRepository,
@@ -61,13 +62,14 @@ class KeyMappingAdapter(
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val command = commands[position]
         val mappings = repository.getMappings()
+        val style = GamepadKeys.connectedLabelStyle(holder.itemView.context)
         val keyCodes = mappings.filter { it.value == command }.keys
         val overrides = customOverrides()
         val overriddenBy = keyCodes.flatMap { overrides[it].orEmpty() }.distinct()
 
         holder.bind(
             command = command,
-            keyNames = keyCodes.joinToString(", ") { KeyCodeNames.getName(it) }
+            keyNames = keyCodes.joinToString(", ") { KeyCodeNames.getName(it, style) }
                 .ifEmpty { holder.itemView.context.getString(R.string.not_bound) },
             isAssigning = assigningCommand == command,
             isHighlighted = highlightedCommand == command,

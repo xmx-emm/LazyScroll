@@ -7,6 +7,7 @@ import com.shortvideocontrol.accessibility.PageDetector
 import com.shortvideocontrol.accessibility.PageLayout
 import com.shortvideocontrol.accessibility.PageState
 import com.shortvideocontrol.accessibility.VideoApp
+import com.shortvideocontrol.config.KeyLabelStyle
 
 /**
  * 游戏式屏幕键位提示：按当前页面模式，把已绑定按键收成短标签。
@@ -213,7 +214,10 @@ object ControllerLegend {
         return merged
     }
 
-    internal fun compactName(keyCode: Int): String = when (keyCode) {
+    internal fun compactName(keyCode: Int, style: KeyLabelStyle = KeyLabelStyle.STANDARD): String =
+        style.printed(keyCode) ?: standardName(keyCode)
+
+    private fun standardName(keyCode: Int): String = when (keyCode) {
         KeyEvent.KEYCODE_DPAD_UP -> "↑"
         KeyEvent.KEYCODE_DPAD_DOWN -> "↓"
         KeyEvent.KEYCODE_DPAD_LEFT -> "←"
@@ -253,11 +257,15 @@ object ControllerLegend {
         else -> 9
     }
 
-    internal fun preferredLabels(keyCodes: List<Int>, limit: Int = 2): List<String> {
+    internal fun preferredLabels(
+        keyCodes: List<Int>,
+        limit: Int = 2,
+        style: KeyLabelStyle = KeyLabelStyle.STANDARD,
+    ): List<String> {
         return keyCodes
             .distinct()
             .sortedBy(::rank)
-            .mapNotNull { code -> compactName(code).takeIf { it.isNotEmpty() } }
+            .mapNotNull { code -> compactName(code, style).takeIf { it.isNotEmpty() } }
             .distinct()
             .take(limit)
     }

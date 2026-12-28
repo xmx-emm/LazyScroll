@@ -11,6 +11,7 @@ import com.shortvideocontrol.accessibility.PageDetector
 import com.shortvideocontrol.accessibility.RailScanner
 import com.shortvideocontrol.accessibility.SharePanelScanner
 import com.shortvideocontrol.config.CustomControlPoint
+import com.shortvideocontrol.config.KeyLabelStyle
 
 /**
  * 从节点树、校准坐标和选中项收集引导锚点。
@@ -82,10 +83,11 @@ object ControllerGuideAnchors {
         points: List<CustomControlPoint>,
         screen: ControllerGuide.Box,
         densityScale: Float = 1f,
+        style: KeyLabelStyle = KeyLabelStyle.STANDARD,
     ): List<ControllerGuide.ExtraAnchor> {
         if (screen.isEmpty) return emptyList()
         return points.mapNotNull { point ->
-            val keys = ControllerGuide.extraKeys(point.boundKeyCode) ?: return@mapNotNull null
+            val keys = ControllerGuide.extraKeys(point.boundKeyCode, style) ?: return@mapNotNull null
             ControllerGuide.ExtraAnchor(
                 keys = keys,
                 action = point.name.ifBlank { point.gestureType.displayName },
@@ -107,6 +109,7 @@ object ControllerGuideAnchors {
         calibrated: Map<GamepadCommand, Pair<Float, Float>>,
         customPoints: List<CustomControlPoint>,
         densityScale: Float = 1f,
+        style: KeyLabelStyle = KeyLabelStyle.STANDARD,
     ): Collected {
         val screenBox = ControllerGuide.box(screen)
         val anchors = mutableMapOf<GamepadCommand, ControllerGuide.Box>()
@@ -178,7 +181,7 @@ object ControllerGuideAnchors {
                 }
             }
         }
-        return Collected(anchors, extraAnchors(customPoints, screenBox, densityScale))
+        return Collected(anchors, extraAnchors(customPoints, screenBox, densityScale, style))
     }
 
     private fun closeButton(

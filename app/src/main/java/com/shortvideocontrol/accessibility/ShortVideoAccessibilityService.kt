@@ -35,13 +35,13 @@ import com.shortvideocontrol.config.CustomControlPoint
 import com.shortvideocontrol.config.CustomControlPointRepository
 import com.shortvideocontrol.config.GamepadDeviceRepository
 import com.shortvideocontrol.config.GestureType
+import com.shortvideocontrol.config.KeyLabelStyle
 import com.shortvideocontrol.config.KeyMappingRepository
 import com.shortvideocontrol.input.AxisCommandResolver
-import com.shortvideocontrol.input.AxisInputInterpreter
+import com.shortvideocontrol.input.GamepadKeys
 import com.shortvideocontrol.input.PauseComboTracker
 import com.shortvideocontrol.service.GamepadInputService
 import com.shortvideocontrol.util.AccessibilityServiceStatus
-import com.shortvideocontrol.util.GamepadUtils
 
 /**
  * 无障碍服务 - 手柄控制核心
@@ -113,13 +113,20 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         getSystemService(Context.INPUT_SERVICE) as InputManager
     }
     private var inputDeviceListenerRegistered = false
+
+    /** 屏幕提示用哪种按键文字；null 表示手柄有变化，要重新判断 */
+    @Volatile
+    private var labelStyle: KeyLabelStyle? = null
     private val inputDeviceListener = object : InputManager.InputDeviceListener {
-        override fun onInputDeviceAdded(deviceId: Int) = Unit
+        override fun onInputDeviceAdded(deviceId: Int) {
+            labelStyle = null
+        }
 
         override fun onInputDeviceChanged(deviceId: Int) = Unit
 
         override fun onInputDeviceRemoved(deviceId: Int) {
             axisResolver.onInputDeviceRemoved(deviceId)
+            labelStyle = null
         }
     }
 
@@ -417,6 +424,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
 
     private fun buildGuide(page: PageContext, root: AccessibilityNodeInfo): List<ControllerGuide.Callout>? {
         val mode = ControllerLegend.modeFor(page) ?: return null
+        val style = currentLabelStyle()
         val guideScale = resources.displayMetrics.density *
             ControlPreferences.getHudScalePercent(this) / 100f
         val calibrated = positions.getAllPositions(page.packageName, page.layout)
@@ -429,6 +437,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
             calibrated = calibrated,
             customPoints = customPoints.getForContext(page.packageName, page.layout),
             densityScale = guideScale,
+            style = style,
         )
         val callouts = ControllerGuide.place(
             mode = mode,
@@ -437,6 +446,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
             anchors = collected.anchors,
             extras = collected.extras,
             densityScale = guideScale,
+            style = style,
         )
         if (page.tag != PageDetector.TAG_LIVE_PREVIEW) return callouts
         return callouts.map { if (it.action == "暂停") it.copy(action = "进直播") else it }
@@ -843,19 +853,13 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         if (!controlActive()) return false
 
         // 仅处理手柄类按键（方向键/游戏按钮），键盘打字等一律放行且不记日志
-        val keyCode = event.keyCode
+        // 键码已按手柄的上报方式和握法换算（见 PadLayout）
         val device = event.device ?: return false
         val sources = device.sources
-        if (!GamepadUtils.isUsableGamepadKey(
-                keyCode = keyCode,
-                deviceId = event.deviceId,
-                isVirtual = device.isVirtual,
-                sources = sources,
-            )
-        ) return false
-        Log.d(TAG, "[KeyRaw] ${KeyEvent.keyCodeToString(keyCode)} action=${event.action} src=${event.source} dev=${event.deviceId}")
+        val effectiveKeyCode = GamepadKeys.effectiveKeyCode(this, event) ?: return false
+        Log.d(TAG, "[KeyRaw] ${KeyEvent.keyCodeToString(event.keyCode)} scan=${event.scanCode} action=${event.action} src=${event.source} dev=${event.deviceId}")
 
-        Log.d(TAG, "[Key] ${KeyEvent.keyCodeToString(keyCode)} action=${event.action} repeat=${event.repeatCount} 前台=$foregroundPkg")
+        Log.d(TAG, "[Key] ${KeyEvent.keyCodeToString(effectiveKeyCode)} action=${event.action} repeat=${event.repeatCount} 前台=$foregroundPkg")
 
         // 设备过滤（用户可指定只响应某一只手柄）
         if (!deviceRepo.acceptsInputFrom(
@@ -870,19 +874,11 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
 
         // 位置校准模式：B 键退出，其余按键忽略
         if (overlays.isEditorShowing) {
-            if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_BUTTON_B) {
+            if (event.action == KeyEvent.ACTION_DOWN && effectiveKeyCode == KeyEvent.KEYCODE_BUTTON_B) {
                 overlays.hidePositionEditor()
             }
             return true
         }
-
-        // JoyCon 摇杆是 HAT 方向帽（合成 DPAD 按键）。HAT 原生对齐横握；
-        // 竖握才做 90° 补偿（见 AxisInputInterpreter.effectiveDpadKeyCode）
-        val effectiveKeyCode = AxisInputInterpreter.effectiveDpadKeyCode(
-            keyCode = keyCode,
-            deviceName = device.name,
-            sidewaysGrip = ControlPreferences.isJoyconSidewaysEnabled(this),
-        )
 
         // 前台不是支持的短视频 App → 放行（不影响游戏等其他应用）
         val rootPkg = activeRootPackage()
@@ -891,6 +887,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         // 每 App 独立开关：关闭的 App 内手柄按键全部放行
         if (!ControlPreferences.isAppControlEnabled(this, page.app)) return false
         val pkg = page.packageName.ifEmpty { foregroundPkg }
+        if (event.action == KeyEvent.ACTION_DOWN) followLabelStyle(GamepadKeys.labelStyle(this, device))
 
         // 组合键：引导开着时即使用户关了暂停组合，也要能 Select+Start 关掉提示。
         // 引导优先于暂停：同一组长按先关提示，下次才暂停/恢复。
@@ -944,6 +941,22 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
         // 已进入控制范围的手柄按键一律消费，避免 App 原生响应（如 B 站的方向键焦点）
         return true
     }
+
+    /** 提示跟着正在用的手柄走：换了一只印字不同的手柄就重画 */
+    private fun followLabelStyle(style: KeyLabelStyle) {
+        if (currentLabelStyle() == style) return
+        labelStyle = style
+        requestScan()
+    }
+
+    private fun currentLabelStyle(): KeyLabelStyle =
+        labelStyle ?: GamepadKeys.connectedLabelStyle(this).also { labelStyle = it }
+
+    override fun keyLabel(command: GamepadCommand): String = ControllerGuide.keysFor(
+        listOf(command),
+        keyMappings.getMappings().entries.groupBy({ it.value }, { it.key }),
+        currentLabelStyle(),
+    ) ?: command.displayName
 
     private fun handleKeyDown(keyCode: Int, event: KeyEvent, pkg: String) {
         val isRepeat = event.repeatCount > 0

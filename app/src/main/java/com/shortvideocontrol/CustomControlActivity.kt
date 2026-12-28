@@ -19,7 +19,7 @@ import com.shortvideocontrol.config.KeyCodeNames
 import com.shortvideocontrol.config.KeyMappingRepository
 import com.shortvideocontrol.config.NormalizedCoordinates
 import com.shortvideocontrol.databinding.ActivityCustomControlBinding
-import com.shortvideocontrol.util.GamepadUtils
+import com.shortvideocontrol.input.GamepadKeys
 
 class CustomControlActivity : AppCompatActivity() {
 
@@ -172,20 +172,13 @@ class CustomControlActivity : AppCompatActivity() {
             }
         }
 
-        dialog.setOnKeyListener { _, keyCode, event ->
+        dialog.setOnKeyListener { _, _, event ->
             val device = event.device
-            if (event.action == KeyEvent.ACTION_DOWN &&
-                device != null &&
-                GamepadUtils.isUsableGamepadKey(
-                    keyCode = keyCode,
-                    deviceId = event.deviceId,
-                    isVirtual = device.isVirtual,
-                    sources = device.sources,
-                )
-            ) {
+            val keyCode = GamepadKeys.effectiveKeyCode(this, event)
+            if (event.action == KeyEvent.ACTION_DOWN && device != null && keyCode != null) {
                 pendingKeyCode = keyCode
                 tvBoundKey.error = null
-                val keyName = KeyCodeNames.getName(keyCode)
+                val keyName = KeyCodeNames.getName(keyCode, GamepadKeys.labelStyle(this, device))
                 // 已映射默认功能的按键：提示自定义点将优先生效
                 val mapped = keyMappingRepository.getMappings()[keyCode]
                 tvBoundKey.text = if (mapped == null) {

@@ -41,7 +41,7 @@ class SharePanelHandler : ModeHandler {
             -> closePanel(ctx)
 
             else -> {
-                ctx.showFeedback("分享面板已打开，按 B 关闭")
+                ctx.showFeedback("分享面板已打开，按 ${ctx.keyLabel(GamepadCommand.BACK)} 关闭")
                 true
             }
         }
