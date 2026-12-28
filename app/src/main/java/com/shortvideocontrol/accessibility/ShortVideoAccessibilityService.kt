@@ -284,7 +284,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
     }
 
     /** 两次扫描之间至少空出一次扫描的时间，避免持续占用宿主 App 的主线程造成掉帧 */
-    private fun minScanGapMs(): Long = lastDetectCostMs.coerceIn(200L, 1500L)
+    private fun minScanGapMs(): Long = lastDetectCostMs.coerceIn(120L, 1000L)
 
     /**
      * 只因画面内容变化而重扫时的间隔。扫描占用宿主主线程，直播画面本来就吃力，
@@ -313,6 +313,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
             root = top
             rootPkg = host
         }
+        NodeUtils.preload(root)
         val rootApp = VideoApp.fromPackage(rootPkg)
         // Some ROMs expose their resolver under a vendor-specific package
         // that is not stable across releases. A strong share-sheet tree is a
@@ -396,6 +397,11 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
                 }
                 val unchanged = cachedPage?.modeKey == page.modeKey && lastGuide == result.guide
                 unchangedScans = if (unchanged) unchangedScans + 1 else 0
+                // 刚换界面、内容还没加载出来时认不准：不等宿主的内容事件，过一会儿主动再看
+                if (page.isShortVideoApp && page.state == PageState.NORMAL && page.tag.isEmpty() &&
+                    (page.layout == PageLayout.UNKNOWN || page.layout == PageLayout.HOME_FEED) &&
+                    android.os.SystemClock.uptimeMillis() - epochChangedAt < SETTLING_MS
+                ) schedulePageRefresh(SETTLING_RESCAN_MS)
                 lastGuide = result.guide
                 cachedPage = page
                 cachedAt = System.currentTimeMillis()
@@ -654,7 +660,7 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
                     // 同一 App 内换了界面（例如从首页打开视频）：正在进行的扫描和缓存都是上一页的
                     scanEpoch++
                 }
-                schedulePageRefresh(150L)
+                schedulePageRefresh(80L)
             }
             AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
                 checkImeVisibility()
@@ -1462,6 +1468,8 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
 
         /** 按键后这段时间内保持较快的识别频率 */
         private const val ACTIVE_SCAN_MS = 3000L
+        private const val SETTLING_MS = 2500L
+        private const val SETTLING_RESCAN_MS = 250L
         private const val MAX_CONTENT_SCAN_GAP_MS = 8000L
         private const val PAGE_CACHE_MS = 350L
         private const val MAX_PAGE_CACHE_MS = 6000L

@@ -321,6 +321,7 @@ class GridNavigator {
     // ---------------- 内部 ----------------
 
     private fun scanCells(root: AccessibilityNodeInfo, screen: Rect): List<NodeSnapshot> {
+        NodeUtils.preload(root)
         return GridScanner.scan(root, screen).cells.sortedWith(
             compareBy({ it.bounds.top }, { it.bounds.left })
         )

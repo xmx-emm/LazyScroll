@@ -3,6 +3,11 @@ package com.shortvideocontrol.accessibility
 import android.graphics.Rect
 import android.view.accessibility.AccessibilityNodeInfo
 import java.util.IdentityHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * 无障碍节点遍历/查找工具
@@ -12,6 +17,9 @@ object NodeUtils {
 
     /** 抖音视频页的关注按钮在第 30 层，留出余量 */
     const val MAX_DEPTH = 36
+
+    /** 同时向宿主读取的路数。K30 实测整页中位耗时：1 路 356ms、4 路 135ms、8 路 99ms */
+    private const val LOADER_THREADS = 6
 
     /** 节点信息快照（遍历时采集，避免多次跨进程调用） */
     data class NodeSnapshot(
@@ -31,7 +39,11 @@ object NodeUtils {
 
     /** 已读取过的节点；[children] 在第一次遍历到时才读取 */
     private class CachedNode(val snap: NodeSnapshot, val parent: CachedNode?) {
+        @Volatile
         var children: List<CachedNode>? = null
+
+        /** 并行读取时按序号放子节点 */
+        var slots: Array<CachedNode?>? = null
     }
 
     private val treeCache = ThreadLocal<IdentityHashMap<AccessibilityNodeInfo, CachedNode>?>()
@@ -49,6 +61,68 @@ object NodeUtils {
         } finally {
             treeCache.remove()
         }
+    }
+
+    /**
+     * 在 [withTreeCache] 内一次读完 [root] 整棵树。逐个 getChild 时每次都要重新等宿主主线程轮到，
+     * 刚切页面时最慢；同时发出几个请求，宿主一次就能应答一批。
+     */
+    fun preload(root: AccessibilityNodeInfo) {
+        val cache = treeCache.get() ?: return
+        if (cache.containsKey(root)) return
+        val top = CachedNode(snapshotOf(root, 0), null)
+        TreeLoader().load(top)
+        fun register(entry: CachedNode) {
+            cache[entry.snap.node] = entry
+            val slots = entry.slots ?: return
+            entry.slots = null
+            entry.children = slots.filterNotNull().onEach { register(it) }
+        }
+        register(top)
+    }
+
+    private class TreeLoader {
+        private val pending = AtomicInteger(1)
+        private val done = CountDownLatch(1)
+
+        fun load(top: CachedNode) {
+            expand(top)
+            finishOne()
+            done.await()
+        }
+
+        private fun expand(entry: CachedNode) {
+            if (entry.snap.depth >= MAX_DEPTH) return
+            val count = if (isOffScreen(entry)) 0 else entry.snap.node.childCount
+            val slots = arrayOfNulls<CachedNode>(count)
+            entry.slots = slots
+            pending.addAndGet(count)
+            for (i in 0 until count) loaders.execute { fetch(entry, slots, i) }
+        }
+
+        private fun fetch(parent: CachedNode, slots: Array<CachedNode?>, index: Int) {
+            try {
+                val child = parent.snap.node.getChild(index) ?: return
+                val entry = CachedNode(snapshotOf(child, parent.snap.depth + 1), parent)
+                slots[index] = entry
+                expand(entry)
+            } catch (_: RuntimeException) {
+                // 页面正在销毁：当作没有这个节点
+            } finally {
+                finishOne()
+            }
+        }
+
+        private fun finishOne() {
+            if (pending.decrementAndGet() == 0) done.countDown()
+        }
+    }
+
+    private val loaders by lazy {
+        val id = AtomicInteger()
+        ThreadPoolExecutor(LOADER_THREADS, LOADER_THREADS, 10L, TimeUnit.SECONDS, LinkedBlockingQueue()) { task ->
+            Thread(task, "node-loader-${id.incrementAndGet()}").apply { isDaemon = true }
+        }.apply { allowCoreThreadTimeOut(true) }
     }
 
     /** 本次扫描读取的节点数，供性能日志使用 */
@@ -123,6 +197,11 @@ object NodeUtils {
         val bounds = entry.snap.bounds
         return bounds.isEmpty || (!top.snap.bounds.isEmpty && !Rect.intersects(bounds, top.snap.bounds))
     }
+
+    /** 直接子节点；在 [withTreeCache] 内优先用已读到的 */
+    fun childrenOf(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo> =
+        treeCache.get()?.get(node)?.children?.map { it.snap.node }
+            ?: (0 until node.childCount).mapNotNull { node.getChild(it) }
 
     fun parentOf(node: AccessibilityNodeInfo): AccessibilityNodeInfo? =
         treeCache.get()?.get(node)?.parent?.snap?.node ?: node.parent

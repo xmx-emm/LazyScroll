@@ -92,7 +92,10 @@ object RailScanner {
     )
 
     fun scan(root: AccessibilityNodeInfo, screen: Rect): RailButtons =
-        NodeUtils.withTreeCache { scanTree(root, screen) }
+        NodeUtils.withTreeCache {
+            NodeUtils.preload(root)
+            scanTree(root, screen)
+        }
 
     private fun scanTree(root: AccessibilityNodeInfo, screen: Rect): RailButtons {
         if (screen.isEmpty) return RailButtons()

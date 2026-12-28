@@ -171,8 +171,13 @@ object CommentScanner {
     /**
      * 采集面板中的评论项（按 y 排序）
      */
-    fun listItems(root: AccessibilityNodeInfo, panel: PanelInfo): List<CommentItem> {
+    fun listItems(root: AccessibilityNodeInfo, panel: PanelInfo): List<CommentItem> = NodeUtils.withTreeCache {
         val container = panel.list?.node ?: root
+        NodeUtils.preload(container)
+        readItems(container, panel)
+    }
+
+    private fun readItems(container: AccessibilityNodeInfo, panel: PanelInfo): List<CommentItem> {
         val items = mutableListOf<CommentItem>()
         val viewportH = panel.listViewport.height()
         val minHeight = (viewportH * 0.045f).coerceAtLeast(48f).toInt()
@@ -186,20 +191,17 @@ object CommentScanner {
             return buildItem(node, Rect(rect))?.let { items.add(it) } ?: false
         }
 
-        val childCount = container.childCount
+        val children = NodeUtils.childrenOf(container)
         val rect = Rect()
-        for (i in 0 until childCount) {
-            val child = container.getChild(i) ?: continue
+        for (child in children) {
             child.getBoundsInScreen(rect)
             tryAdd(child, rect)
         }
 
         // 列表节点不是直接父级（中间夹了容器）时，向下一层找
-        if (items.size < 2 && childCount in 1..3) {
-            for (i in 0 until childCount) {
-                val child = container.getChild(i) ?: continue
-                for (j in 0 until child.childCount) {
-                    val grand = child.getChild(j) ?: continue
+        if (items.size < 2 && children.size in 1..3) {
+            for (child in children) {
+                for (grand in NodeUtils.childrenOf(child)) {
                     grand.getBoundsInScreen(rect)
                     tryAdd(grand, rect)
                 }
