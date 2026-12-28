@@ -2,5 +2,5 @@
   "versionCode": 6,
   "versionName": "2.0.2",
   "url": "https://github.com/xmx-emm/LazyScroll/releases/download/v2.0.2/LazyScroll-v2.0.2.apk",
-  "notes": "· 修复部分手机上 B站 双列页选不中、打不开视频，竖屏上下键失灵\n· 修复控制开启时返回手势失灵\n· 「去开启」直达无障碍开关页\n· 按键提示更小巧，切视频更跟手"
+  "notes": "· 单只左 Joy-Con、PS 手柄可完整操作，提示按手里的手柄显示\n· 识别更快，返回列表时回到刚才的卡片\n· 抖音分享可选好友，B站评论可逐条选中、可投币\n· 修复双列页选不中、返回手势失灵、按音量键后手柄失灵"
 }
