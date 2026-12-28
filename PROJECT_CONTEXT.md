@@ -4,7 +4,7 @@
 
 LazyScroll (躺刷; formerly ShortVideoControl, package `com.shortvideocontrol` unchanged; v2.0 is the first build signed with `release.keystore`, created 2026-08-14 after v1.2, so v1.x installs may need uninstalling first) is a native Android app that maps gamepad buttons and axes to accessibility gestures for Douyin, Bilibili, Kuaishou, and Xiaohongshu. It supports vertical video, grids, comments, Bilibili detail pages, and share panels without root access.
 
-Current release metadata is `versionCode = 6`, `versionName = "2.0.2"`, with `minSdk = 24`, `targetSdk = 34`, and `compileSdk = 34`. Release builds are R8-minified with resource shrinking and are signed from a local, git-ignored `release.keystore` + `keystore.properties` (see `RELEASING.md`); without those files `assembleRelease` produces an unsigned APK (CI).
+Current release metadata is `versionCode = 7`, `versionName = "2.0.3"`, with `minSdk = 24`, `targetSdk = 34`, and `compileSdk = 34`. Release builds are R8-minified with resource shrinking and are signed from a local, git-ignored `release.keystore` + `keystore.properties` (see `RELEASING.md`); without those files `assembleRelease` produces an unsigned APK (CI).
 
 ## Architecture and entry points
 

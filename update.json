@@ -1,6 +1,6 @@
 {
-  "versionCode": 6,
-  "versionName": "2.0.2",
-  "url": "https://github.com/xmx-emm/LazyScroll/releases/download/v2.0.2/LazyScroll-v2.0.2.apk",
-  "notes": "· 单只左 Joy-Con、PS 手柄可完整操作，提示按手里的手柄显示\n· 识别更快，返回列表时回到刚才的卡片\n· 抖音分享可选好友，B站评论可逐条选中、可投币\n· 修复双列页选不中、返回手势失灵、按音量键后手柄失灵"
+  "versionCode": 7,
+  "versionName": "2.0.3",
+  "url": "https://github.com/xmx-emm/LazyScroll/releases/download/v2.0.3/LazyScroll-v2.0.3.apk",
+  "notes": "· 修复 Android 14 以下连着手柄控制时，点搜索框等输入框弹不出键盘\n· 搜索页按返回能正常退出，搜索结果页摇杆照常可用"
 }
