@@ -677,6 +677,14 @@ class ShortVideoAccessibilityService : AccessibilityService(), ControlContext {
                     }
                 }
             }
+            AccessibilityEvent.TYPE_VIEW_CLICKED -> {
+                if (controlActive() && event.packageName?.toString() == foregroundPkg) {
+                    // 事件对象在回调后会被回收；取来源控件要等宿主应答，放到指令线程
+                    @Suppress("DEPRECATION")
+                    val copy = AccessibilityEvent.obtain(event)
+                    onRouter { onTouched(copy.source) }
+                }
+            }
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
                 if (controlActive() && event.packageName?.toString() == foregroundPkg) {
                     notifyContentMoved()

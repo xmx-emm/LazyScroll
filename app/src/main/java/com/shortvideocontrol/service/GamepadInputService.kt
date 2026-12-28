@@ -332,7 +332,7 @@ class GamepadInputService : Service() {
         private const val NOTIFICATION_ID = 1001
         private const val BACK_RELAY_DELAY_MS = 40L
         private const val BACK_FOCUS_TIMEOUT_MS = 600L
-        private const val BACK_RESTORE_DELAY_MS = 900L
+        private const val BACK_RESTORE_DELAY_MS = 350L
 
         const val ACTION_START = "com.shortvideocontrol.START"
         const val ACTION_STOP = "com.shortvideocontrol.STOP"

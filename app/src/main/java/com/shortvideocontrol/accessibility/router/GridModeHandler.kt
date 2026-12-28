@@ -1,6 +1,7 @@
 package com.shortvideocontrol.accessibility.router
 
 import android.accessibilityservice.AccessibilityService
+import android.view.accessibility.AccessibilityNodeInfo
 import com.shortvideocontrol.accessibility.GamepadCommand
 import com.shortvideocontrol.accessibility.PageContext
 import com.shortvideocontrol.accessibility.nav.GridNavigator
@@ -19,6 +20,9 @@ class GridModeHandler : ModeHandler {
 
     /** 进入双列页：如果是从刚才打开的视频返回，选中框回到那张卡片 */
     fun onEntered(page: PageContext, ctx: ControlContext) = navigator.restoreOpened(page.modeKey, ctx)
+
+    fun onTouched(node: AccessibilityNodeInfo?, pageKey: String, ctx: ControlContext) =
+        navigator.rememberTouched(node, pageKey, ctx)
 
     fun forgetOpened() = navigator.forgetOpened()
 

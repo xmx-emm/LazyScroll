@@ -25,14 +25,15 @@ object GridScanner {
         val h = screen.height().toFloat()
 
         // 候选：尺寸像卡片的可点击节点
-        val candidates = NodeUtils.collect(root) { snap ->
+        val clickables = NodeUtils.collect(root) { snap ->
             snap.clickable &&
                     !snap.bounds.isEmpty &&
-                    snap.bounds.width() in (w * 0.22f).toInt()..(w * 0.62f).toInt() &&
+                    snap.bounds.width() >= (w * 0.22f).toInt() &&
                     snap.bounds.height() in (h * 0.08f).toInt()..(h * 0.62f).toInt() &&
                     snap.bounds.bottom > screen.top + h * 0.05f &&
                     snap.bounds.top < screen.bottom - h * 0.02f
         }
+        val candidates = clickables.filter { it.bounds.width() <= (w * 0.62f).toInt() }
 
         // 去掉嵌套重叠的候选（保留面积更大的外层卡片）
         val cells = dedupeOverlapping(candidates)
@@ -49,7 +50,54 @@ object GridScanner {
                 clusterStart = c
             }
         }
-        return GridResult(cells, columns)
+        if (columns < 2) return GridResult(cells, columns)
+        return GridResult(withWideCards(cells, clickables, w, h), columns)
+    }
+
+    /**
+     * 补上占满整行的卡片（B站首页顶部的宽视频）。是不是双列页仍只看普通卡片，
+     * 且宽卡片必须和它们在同一个列表里，避免把页头、标签栏当成视频。
+     */
+    private fun withWideCards(
+        cells: List<NodeSnapshot>,
+        clickables: List<NodeSnapshot>,
+        w: Float,
+        h: Float,
+    ): List<NodeSnapshot> {
+        val wide = clickables.filter { snap ->
+            isWideCardSize(snap.bounds.width(), snap.bounds.height(), w, h) &&
+                    // 包着多张卡片的是容器
+                    cells.count { snap.bounds.contains(it.bounds) } < 2
+        }
+        if (wide.isEmpty()) return cells
+        val lists = cells.mapNotNull { scrollParent(it.node) }
+        val cards = dedupeOverlapping(wide.filter { scrollParent(it.node) in lists })
+        // 宽卡片里的播放区等小块不单独算一张
+        return cards + cells.filter { cell -> cards.none { it.bounds.contains(cell.bounds) } }
+    }
+
+    /** 单看尺寸像不像一张卡片（普通或整行宽） */
+    fun isCardSize(bounds: Rect, screen: Rect): Boolean {
+        val w = screen.width().toFloat()
+        val h = screen.height().toFloat()
+        return isWideCardSize(bounds.width(), bounds.height(), w, h) ||
+                bounds.width() in (w * 0.22f).toInt()..(w * 0.62f).toInt() &&
+                bounds.height() in (h * 0.08f).toInt()..(h * 0.62f).toInt()
+    }
+
+    internal fun isWideCardSize(width: Int, height: Int, screenW: Float, screenH: Float): Boolean =
+        width >= screenW * 0.85f && height >= screenH * 0.12f && height <= screenH * 0.5f
+
+    /** 节点所在的可滚动列表 */
+    private fun scrollParent(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        var current = NodeUtils.parentOf(node)
+        var hops = 0
+        while (current != null && hops < 8) {
+            if (current.isScrollable) return current
+            current = NodeUtils.parentOf(current)
+            hops++
+        }
+        return null
     }
 
     private fun dedupeOverlapping(candidates: List<NodeSnapshot>): List<NodeSnapshot> {

@@ -1,6 +1,7 @@
 package com.shortvideocontrol.accessibility.router
 
 import android.util.Log
+import android.view.accessibility.AccessibilityNodeInfo
 import com.shortvideocontrol.accessibility.GamepadCommand
 import com.shortvideocontrol.accessibility.PageContext
 import com.shortvideocontrol.accessibility.PageDetector
@@ -23,6 +24,7 @@ class CommandRouter(private val ctx: ControlContext) {
 
     private var lastModeKey: String? = null
     private var lastModeText: String? = null
+    private var inGrid = false
 
     private val navCommands = setOf(
         GamepadCommand.NAV_UP, GamepadCommand.NAV_DOWN,
@@ -58,6 +60,7 @@ class CommandRouter(private val ctx: ControlContext) {
         val key = page.modeKey
         if (key != lastModeKey) {
             lastModeKey = key
+            inGrid = handlerFor(page) === gridMode
             commentMode.reset()
             shareMode.reset()
             coinMode.reset()
@@ -69,8 +72,14 @@ class CommandRouter(private val ctx: ControlContext) {
                 if (text != lastModeText) ctx.overlays.showMode(text)
                 lastModeText = text
             }
-            if (handlerFor(page) === gridMode) gridMode.onEntered(page, ctx)
+            if (inGrid) gridMode.onEntered(page, ctx)
         }
+    }
+
+    /** 用手指点了宿主里的控件；只有当前是双列页时才需要记住 */
+    fun onTouched(node: AccessibilityNodeInfo?) {
+        val key = lastModeKey ?: return
+        if (inGrid) gridMode.onTouched(node, key, ctx)
     }
 
     /** 宿主内容可能滚动了：让双列页的选中框跟着卡片走 */

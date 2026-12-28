@@ -4,10 +4,12 @@ import android.graphics.Rect
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
+import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 import com.shortvideocontrol.accessibility.GridScanner
 import com.shortvideocontrol.accessibility.NodeUtils
 import com.shortvideocontrol.accessibility.NodeUtils.NodeSnapshot
+import com.shortvideocontrol.accessibility.overlay.ControllerGuide
 import com.shortvideocontrol.accessibility.overlay.HighlightStyle
 import com.shortvideocontrol.accessibility.router.ControlContext
 
@@ -39,36 +41,69 @@ class GridNavigator {
     private var busy = false
     private var sessionEpoch = 0L
 
-    /** 最近一次打开的卡片；从视频返回同一个列表时恢复选中 */
+    /** 打开过的卡片；从视频返回列表时恢复选中 */
     private class Opened(val pageKey: String, val cardKey: String, val bounds: Rect)
 
-    private var opened: Opened? = null
+    /** 新的在前。保留几条：从首页进视频再进 UP 主页打开别的视频，一路返回时各页都能对上 */
+    private val opened = ArrayDeque<Opened>()
 
-    fun forgetOpened() {
-        opened = null
+    private var confirmedAt = 0L
+
+    fun forgetOpened() = opened.clear()
+
+    private fun remember(pageKey: String, card: NodeSnapshot) {
+        val key = keyOf(card)
+        opened.removeAll { it.cardKey == key }
+        opened.addFirst(Opened(pageKey, key, Rect(card.bounds)))
+        while (opened.size > MAX_OPENED) opened.removeLast()
     }
+
+    /** 手指点开的卡片同样要记住，返回后手柄从这里继续；[node] 为空表示查不到点了哪里 */
+    fun rememberTouched(node: AccessibilityNodeInfo?, pageKey: String, ctx: ControlContext) =
+        NodeUtils.withTreeCache {
+            if (node == null) {
+                // 按 A 打开也会触发点击事件，那次已经记好；手指点的查不到就别恢复到更早的卡片
+                if (SystemClock.uptimeMillis() - confirmedAt > CONFIRM_CLICK_MS) forgetOpened()
+                return@withTreeCache
+            }
+            val card = NodeUtils.findFirst(node) { true }
+            if (card != null && GridScanner.isCardSize(card.bounds, ctx.screen)) {
+                remember(pageKey, card)
+                Log.d(TAG, "记住点开的卡片 ${card.bounds.toShortString()}")
+            }
+        }
 
     /**
      * 立即恢复选中项，这样返回后马上按方向键也从原来的卡片出发；
      * 选中框要等返回动画结束、核对过卡片位置后再显示。
      */
     fun restoreOpened(pageKey: String, ctx: ControlContext) {
-        val last = opened?.takeIf { it.pageKey == pageKey } ?: return
+        val last = opened.firstOrNull { it.pageKey == pageKey }
+        Log.d(TAG, "回到双列页，上次打开 ${last?.bounds?.toShortString()}")
+        if (last == null) return
         anchorKey = last.cardKey
         anchorBounds = Rect(last.bounds)
         val epoch = sessionEpoch
-        ctx.handler.postDelayed({ showRestored(epoch, ctx, lastTry = false) }, RESTORE_DELAY_MS)
+        ctx.handler.postDelayed({ showRestored(pageKey, epoch, ctx, RESTORE_TRIES) }, RESTORE_DELAY_MS)
     }
 
-    private fun showRestored(epoch: Long, ctx: ControlContext, lastTry: Boolean) {
+    private fun showRestored(pageKey: String, epoch: Long, ctx: ControlContext, triesLeft: Int) {
         // 等待期间已经按过方向键或又换了页面
         if (epoch != sessionEpoch || busy || anchorNode != null || anchorKey == null) return
         val root = ctx.gestures.root
-        val cell = root?.let { NodeUtils.withTreeCache { resolveAnchor(scanCells(it, ctx.screen)) } }
+        val cell = root?.let {
+            NodeUtils.withTreeCache {
+                val cells = scanCells(it, ctx.screen)
+                val byKey = cells.associateBy(::keyOf)
+                opened.firstNotNullOfOrNull { o -> byKey[o.cardKey].takeIf { o.pageKey == pageKey } }
+                    ?: resolveAnchor(cells)
+            }
+        }
+        Log.d(TAG, "恢复选中：页面${if (root == null) "读不到" else "可读"}，卡片 ${cell?.bounds?.toShortString()}")
         when {
             cell != null -> select(cell, ctx, afterScroll = true)
-            lastTry -> clearAnchor()
-            else -> ctx.handler.postDelayed({ showRestored(epoch, ctx, lastTry = true) }, RESTORE_RETRY_MS)
+            triesLeft <= 1 -> clearAnchor()
+            else -> ctx.handler.postDelayed({ showRestored(pageKey, epoch, ctx, triesLeft - 1) }, RESTORE_RETRY_MS)
         }
     }
 
@@ -194,6 +229,7 @@ class GridNavigator {
         }
         val cell = scanCells(root, ctx.screen).firstOrNull { keyOf(it) == key }
         if (cell == null) {
+            Log.d(TAG, "选中的卡片不在屏幕上，取消选中")
             clearAnchor()
             ctx.overlays.clearHighlight()
         } else {
@@ -272,7 +308,8 @@ class GridNavigator {
             ctx.showFeedback("先用方向键选中一个视频")
             return true
         }
-        opened = Opened(pageKey, keyOf(current), Rect(current.bounds))
+        remember(pageKey, current)
+        confirmedAt = SystemClock.uptimeMillis()
         if (NodeUtils.clickNode(current.node)) return true
         // 节点点击失败时按坐标轻点卡片中心
         val b = current.bounds
@@ -291,12 +328,15 @@ class GridNavigator {
 
     private fun keyOf(cell: NodeSnapshot): String {
         var texts = ""
+        var numbers = ""
         NodeUtils.walk(cell.node) { snap ->
             if (snap.depth > 6 || texts.length > 48) return@walk false
-            if (snap.text.length > 1) texts += snap.text + "|"
+            if (snap.text.length > 1) {
+                if (isVolatileText(snap.text)) numbers += snap.text + "|" else texts += snap.text + "|"
+            }
             true
         }
-        return texts.take(48).ifEmpty { "${cell.bounds.width()}x${cell.bounds.height()}" }
+        return texts.ifEmpty { numbers }.take(48).ifEmpty { "${cell.bounds.width()}x${cell.bounds.height()}" }
     }
 
     private fun resolveAnchor(cells: List<NodeSnapshot>): NodeSnapshot? {
@@ -334,63 +374,15 @@ class GridNavigator {
         onContentMoved(ctx)
     }
 
-    /**
-     * 方向邻居查找：
-     * 优先选择在垂直（或水平）方向上有投影重叠的最近卡片，其次放宽为该方向上评分最优者
-     */
     private fun findNeighbor(
         cells: List<NodeSnapshot>,
         current: NodeSnapshot,
         direction: Direction,
     ): NodeSnapshot? {
-        val cur = current.bounds
-        var bestAligned: NodeSnapshot? = null
-        var bestAlignedScore = Float.MAX_VALUE
-        var bestAny: NodeSnapshot? = null
-        var bestAnyScore = Float.MAX_VALUE
-
-        for (cell in cells) {
-            if (cell === current) continue
-            val b = cell.bounds
-            if (b == cur) continue
-            val dx = b.centerX() - cur.centerX()
-            val dy = b.centerY() - cur.centerY()
-
-            val inDirection = when (direction) {
-                Direction.UP -> dy < -10
-                Direction.DOWN -> dy > 10
-                Direction.LEFT -> dx < -10
-                Direction.RIGHT -> dx > 10
-            }
-            if (!inDirection) continue
-
-            val mainDist: Float
-            val lateralDist: Float
-            val aligned: Boolean
-            if (direction.dy != 0) {
-                mainDist = kotlin.math.abs(dy).toFloat()
-                lateralDist = kotlin.math.abs(dx).toFloat()
-                aligned = overlapLen(cur.left, cur.right, b.left, b.right) > cur.width() * 0.3f
-            } else {
-                mainDist = kotlin.math.abs(dx).toFloat()
-                lateralDist = kotlin.math.abs(dy).toFloat()
-                aligned = overlapLen(cur.top, cur.bottom, b.top, b.bottom) > minOf(cur.height(), b.height()) * 0.3f
-            }
-            val score = mainDist + lateralDist * 2.2f
-            if (aligned && score < bestAlignedScore) {
-                bestAlignedScore = score
-                bestAligned = cell
-            }
-            if (score < bestAnyScore) {
-                bestAnyScore = score
-                bestAny = cell
-            }
-        }
-        return bestAligned ?: bestAny
+        val others = cells.filter { it !== current }
+        return neighborIndex(others.map { ControllerGuide.box(it.bounds) }, ControllerGuide.box(current.bounds), direction)
+            ?.let { others[it] }
     }
-
-    private fun overlapLen(a1: Int, a2: Int, b1: Int, b2: Int): Int =
-        (minOf(a2, b2) - maxOf(a1, b1)).coerceAtLeast(0)
 
     private fun isMostlyVisible(bounds: Rect, screen: Rect): Boolean {
         val safe = Rect(
@@ -399,13 +391,30 @@ class GridNavigator {
             screen.right,
             screen.bottom - (screen.height() * 0.06f).toInt(),
         )
+        // 读到的边界已按屏幕裁过：整行宽的卡片扁成一条，说明下半截还在屏幕外
+        if (bounds.width() > screen.width() * 0.85f && bounds.bottom > safe.bottom &&
+            bounds.height() < bounds.width() * 0.45f
+        ) return false
         val inter = Rect()
         if (!inter.setIntersect(bounds, safe)) return false
         return inter.height() >= bounds.height() * 0.66f
     }
 
     private fun stepAfterScroll(prevKey: String, direction: Direction, ctx: ControlContext) =
-        NodeUtils.withTreeCache { selectAfterScroll(prevKey, direction, ctx) }
+        NodeUtils.withTreeCache {
+            selectAfterScroll(prevKey, direction, ctx)
+            // 高卡片可能只露出一截：再滚一点让它完整露出来
+            val selected = anchorBounds
+            if (selected != null && !isMostlyVisible(selected, ctx.screen)) {
+                val key = anchorKey.orEmpty()
+                scrollFeed(direction.dy, ctx, distanceRatio = 0.25f) { reselect(key, ctx) }
+            }
+        }
+
+    private fun reselect(key: String, ctx: ControlContext) = NodeUtils.withTreeCache {
+        val cells = ctx.gestures.root?.let { scanCells(it, ctx.screen) }.orEmpty()
+        cells.firstOrNull { keyOf(it) == key }?.let { select(it, ctx, afterScroll = true) }
+    }
 
     private fun selectAfterScroll(prevKey: String, direction: Direction, ctx: ControlContext) {
         val root = ctx.gestures.root ?: return
@@ -471,13 +480,79 @@ class GridNavigator {
     }
 
     companion object {
+        /** 播放量、时长、倒计时：看完返回或卡片自动播放时会变，不能用来认卡片 */
+        internal fun isVolatileText(text: String): Boolean = VOLATILE_TEXT.matches(text)
+
+        private val VOLATILE_TEXT = Regex("[\\d\\s:：.,/%+\\-万亿千wWkK]+")
+
+        /**
+         * 方向邻居查找：
+         * 优先选择在垂直（或水平）方向上有投影重叠的最近卡片，其次放宽为该方向上评分最优者
+         */
+        internal fun neighborIndex(boxes: List<ControllerGuide.Box>, cur: ControllerGuide.Box, direction: Direction): Int? {
+            var bestAligned: Int? = null
+            var bestAlignedScore = Float.MAX_VALUE
+            var bestAny: Int? = null
+            var bestAnyScore = Float.MAX_VALUE
+
+            boxes.forEachIndexed { index, b ->
+                if (b == cur) return@forEachIndexed
+                val dx = b.centerX - cur.centerX
+                val dy = b.centerY - cur.centerY
+                val inDirection = when (direction) {
+                    Direction.UP -> dy < -10
+                    Direction.DOWN -> dy > 10
+                    Direction.LEFT -> dx < -10
+                    Direction.RIGHT -> dx > 10
+                }
+                if (!inDirection) return@forEachIndexed
+                val overlapX = overlapLen(cur.left, cur.right, b.left, b.right)
+                val narrower = minOf(cur.width, b.width)
+                // 整行宽的卡片左右没有邻居，不能跳到上下行去
+                if (direction.dx != 0 && overlapX * 2 > narrower) return@forEachIndexed
+
+                val mainDist: Int
+                val lateralDist: Int
+                val aligned: Boolean
+                if (direction.dy != 0) {
+                    mainDist = kotlin.math.abs(dy)
+                    // 整行宽的卡片正对着上下行的每一列
+                    lateralDist = if (overlapX >= narrower * 0.9f) 0 else kotlin.math.abs(dx)
+                    aligned = overlapX > cur.width * 0.3f
+                } else {
+                    mainDist = kotlin.math.abs(dx)
+                    lateralDist = kotlin.math.abs(dy)
+                    aligned = overlapLen(cur.top, cur.bottom, b.top, b.bottom) > minOf(cur.height, b.height) * 0.3f
+                }
+                val score = mainDist + lateralDist * 2.2f
+                if (aligned && score < bestAlignedScore) {
+                    bestAlignedScore = score
+                    bestAligned = index
+                }
+                if (score < bestAnyScore) {
+                    bestAnyScore = score
+                    bestAny = index
+                }
+            }
+            return bestAligned ?: bestAny
+        }
+
+        private fun overlapLen(a1: Int, a2: Int, b1: Int, b2: Int): Int =
+            (minOf(a2, b2) - maxOf(a1, b1)).coerceAtLeast(0)
+
         private val worker by lazy {
             Handler(HandlerThread("grid-follow").apply { start() }.looper)
         }
 
+        private const val TAG = "GridNavigator"
         private const val FRAME_MS = 50L
-        private const val RESTORE_DELAY_MS = 250L
-        private const val RESTORE_RETRY_MS = 600L
+        private const val RESTORE_DELAY_MS = 80L
+        private const val MAX_OPENED = 4
+        private const val CONFIRM_CLICK_MS = 1500L
+
+        /** 返回的瞬间页面常常读不到，慢的手机要一两秒，多试几次 */
+        private const val RESTORE_TRIES = 8
+        private const val RESTORE_RETRY_MS = 250L
 
         /** 小于这个位移当作布局微调，不隐去选中框 */
         private const val MOVE_TOLERANCE_PX = 4
